@@ -9,15 +9,15 @@ on:
 jobs:
   rolling_build_and_test:
     runs-on: ubuntu-latest
+    env:
+      RUSTUP_HOME: /usr/local/rustup
+      CARGO_HOME: /usr/local/cargo
     container:
       image: ghcr.io/ros-tooling/setup-ros-docker/setup-ros-docker-ubuntu-resolute-ros-rolling-ros-base:master
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
       - name: Install Rust toolchain
-        env:
-          RUSTUP_HOME: /usr/local/rustup
-          CARGO_HOME: /usr/local/cargo
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get upgrade -y

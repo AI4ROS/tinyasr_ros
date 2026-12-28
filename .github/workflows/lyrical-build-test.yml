@@ -9,15 +9,15 @@ on:
 jobs:
   lyrical_build_and_test:
     runs-on: ubuntu-latest
+    env:
+      RUSTUP_HOME: /usr/local/rustup
+      CARGO_HOME: /usr/local/cargo
     container:
       image: ros:lyrical
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
       - name: Install Rust toolchain
-        env:
-          RUSTUP_HOME: /usr/local/rustup
-          CARGO_HOME: /usr/local/cargo
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
