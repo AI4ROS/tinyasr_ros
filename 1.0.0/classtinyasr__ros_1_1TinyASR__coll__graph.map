@@ -1,0 +1,7 @@
+<map id="tinyasr_ros::TinyASR" name="tinyasr_ros::TinyASR">
+<area shape="rect" id="Node000001" title="Class for performing speech&#45;to&#45;text transcription using the tinyasr C API." alt="" coords="5,212,147,238"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="37,95,115,121"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="79,137,79,212,73,212,73,137"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="14,5,138,46"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="79,61,79,95,73,95,73,61"/>
+</map>

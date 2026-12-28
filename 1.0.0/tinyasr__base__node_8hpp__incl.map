@@ -1,0 +1,21 @@
+<map id="tinyasr_ros/include/tinyasr_ros/tinyasr_base_node.hpp" name="tinyasr_ros/include/tinyasr_ros/tinyasr_base_node.hpp">
+<area shape="rect" id="Node000001" title=" " alt="" coords="315,5,446,61"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="5,116,73,142"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="316,52,210,78,92,112,86,114,84,108,90,106,209,73,314,47"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="96,198,150,223"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="315,38,270,44,221,57,175,78,155,93,137,111,128,127,123,145,121,182,116,182,117,144,123,125,133,107,151,89,172,74,219,52,269,39,315,33"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="582,198,640,223"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="446,31,560,34,692,45,756,54,813,67,858,85,889,107,899,122,903,135,901,147,894,158,869,175,832,188,741,204,655,211,655,205,740,199,830,183,866,171,890,154,896,145,897,135,894,124,885,111,856,89,811,72,755,59,692,50,559,40,446,37"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="321,116,440,142"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="383,62,383,101,378,101,378,62"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="464,109,625,150"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="429,59,498,99,496,103,426,64"/>
+<area shape="rect" id="Node000007" title=" " alt="" coords="648,116,875,142"/>
+<area shape="poly" id="edge6_Node000001_Node000007" title=" " alt="" coords="447,48,698,110,697,115,445,53"/>
+<area shape="rect" id="Node000008" href="$tinyasr_8hpp.html" title=" " alt="" coords="146,116,297,142"/>
+<area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="336,64,257,111,254,106,333,59"/>
+<area shape="poly" id="edge8_Node000008_Node000003" title=" " alt="" coords="208,145,151,190,148,186,205,141"/>
+<area shape="poly" id="edge9_Node000008_Node000004" title=" " alt="" coords="277,140,309,147,567,198,566,203,308,152,276,145"/>
+<area shape="rect" id="Node000009" title=" " alt="" coords="187,198,256,223"/>
+<area shape="poly" id="edge10_Node000008_Node000009" title=" " alt="" coords="224,143,224,182,219,182,219,143"/>
+</map>

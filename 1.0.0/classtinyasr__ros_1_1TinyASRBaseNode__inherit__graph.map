@@ -1,0 +1,9 @@
+<map id="tinyasr_ros::TinyASRBaseNode" name="tinyasr_ros::TinyASRBaseNode">
+<area shape="rect" id="Node000001" title="A ROS 2 Lifecycle Node for interfacing with the tinyasr speech&#45;to&#45;text system." alt="" coords="98,79,301,105"/>
+<area shape="rect" id="Node000003" href="$classtinyasr__ros_1_1TinyASRNode.html" title="A ROS 2 node that extends TinyASRBaseNode to handle transcription functionality." alt="" coords="5,153,178,178"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="170,116,111,154,108,150,167,111"/>
+<area shape="rect" id="Node000004" href="$classtinyasr__ros_1_1TinyASRServerNode.html" title="A node providing speech&#45;to&#45;text (STT) functionality using tinyasr and Silero VAD." alt="" coords="202,153,413,178"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="232,111,291,150,288,154,229,116"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="100,5,299,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="202,46,202,79,197,79,197,46"/>
+</map>

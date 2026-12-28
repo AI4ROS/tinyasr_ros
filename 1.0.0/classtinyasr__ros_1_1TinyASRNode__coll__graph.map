@@ -1,0 +1,16 @@
+<map id="tinyasr_ros::TinyASRNode" name="tinyasr_ros::TinyASRNode">
+<area shape="rect" id="Node000001" title="A ROS 2 node that extends TinyASRBaseNode to handle transcription functionality." alt="" coords="1244,82,1416,108"/>
+<area shape="rect" id="Node000002" href="$classtinyasr__ros_1_1TinyASRBaseNode.html" title="A ROS 2 Lifecycle Node for interfacing with the tinyasr speech&#45;to&#45;text system." alt="" coords="992,82,1194,108"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="1210,92,1243,92,1243,98,1210,98"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="699,31,898,57"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="892,58,1015,79,1014,84,892,63"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="178,114,255,140"/>
+<area shape="poly" id="edge3_Node000002_Node000004" title=" " alt="" coords="270,112,279,111,477,94,674,87,852,86,992,88,992,94,852,91,674,92,477,99,280,116,271,118"/>
+<area shape="rect" id="Node000007" href="$classtinyasr__ros_1_1TinyASR.html" title="Class for performing speech&#45;to&#45;text transcription using the tinyasr C API." alt="" coords="395,145,537,170"/>
+<area shape="poly" id="edge7_Node000007_Node000004" title=" " alt="" coords="254,145,280,154,338,162,395,162,395,167,338,167,279,160,252,150"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="5,107,129,147"/>
+<area shape="poly" id="edge4_Node000004_Node000005" title=" " alt="" coords="144,124,178,124,178,130,144,130"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="721,133,876,174"/>
+<area shape="poly" id="edge5_Node000002_Node000006" title=" " alt="" coords="891,145,967,134,1015,121,1058,106,1060,111,1017,126,969,139,892,151"/>
+<area shape="poly" id="edge6_Node000006_Node000007" title=" " alt="" coords="552,154,720,152,720,157,553,159"/>
+</map>
