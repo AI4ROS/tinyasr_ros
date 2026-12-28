@@ -5,7 +5,7 @@
   <version>1.0.0</version>
   <description>Demos package for tinyasr_ros</description>
   <maintainer email="mgons@unileon.es">Miguel Ángel González Santamarta</maintainer>
-  <license>GPL-3.0-or-later</license>
+  <license>GPL-3.0</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
   <depend>rclpy</depend>
   <depend>tinyasr_msgs</depend>

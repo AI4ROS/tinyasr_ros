@@ -5,7 +5,7 @@
   <version>1.0.0</version>
   <description>Vendor package for the tinyasr speech recognition library.</description>
   <maintainer email="mgons@unileon.es">Miguel Ángel González Santamarta</maintainer>
-  <license>GPL-3.0-or-later</license>
+  <license>GPL-3.0</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
   <build_depend>git</build_depend>
   <build_depend>cargo</build_depend>

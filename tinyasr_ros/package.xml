@@ -5,7 +5,7 @@
   <version>1.0.0</version>
   <description>tinyasr for ROS 2</description>
   <maintainer email="mgons@unileon.es">Miguel Ángel González Santamarta</maintainer>
-  <license>GPL-3.0-or-later</license>
+  <license>GPL-3.0</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_clang_format</test_depend>
