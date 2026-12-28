@@ -47,9 +47,11 @@ This repository provides a set of ROS 2 packages to integrate [TinyASR](https://
 
 ## Installation
 
-The Rust toolchain (`cargo` and `rustc`, edition 2024 support) is required to build `tinyasr_vendor`. VAD is provided by the `silero_vad_ros` repository, which is imported by `dependencies.repos` together with `audio_common` and `huggingface_hub_cpp`. The `zlib` dependency is resolved by `rosdep`.
+The Rust toolchain (`cargo` and `rustc`, edition 2024 support) is required to build `tinyasr_vendor`; install Rust 1.85 or newer with rustup (the Ubuntu `cargo` package is too old on supported ROS distributions). VAD is provided by the `silero_vad_ros` repository, which is imported by `dependencies.repos` together with `audio_common` and `huggingface_hub_cpp`. The `zlib` dependency is resolved by `rosdep`.
 
 ```shell
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+source "$HOME/.cargo/env"
 cd ~/ros2_ws/src
 git clone https://github.com/AI4ROS/tinyasr_ros.git
 cd ~/ros2_ws
@@ -61,8 +63,10 @@ colcon build
 The `tinyasr_vendor` package sparse-clones the pinned upstream TinyASR commit (the upstream repository also stores ~1.3 GiB of model files, which are intentionally not fetched). To build offline or against an existing checkout, point CMake at it:
 
 ```shell
-colcon build --cmake-args -DTINYASR_SOURCE_DIR=/path/to/tinyasr-src
+colcon build --packages-select tinyasr_vendor --cmake-args -DTINYASR_SOURCE_DIR=/path/to/tinyasr-src
 ```
+
+A user-supplied `TINYASR_SOURCE_DIR` is validated and copied into the CMake build directory before the extension patch is applied; the original checkout is never deleted or modified. It must contain `src/lib.rs` and `Cargo.toml` and match the pinned upstream commit for the patch to apply.
 
 ## Docker
 
@@ -92,33 +96,33 @@ This launches the `tinyasr_server_node` (action mode) by default. To run the con
 ros2 launch tinyasr_bringup tinyasr-stream.launch.py
 ```
 
-This uses the automatic multilingual `tinyasr.yaml` configuration. For a Spanish-only stream with fixed language (faster, similar to the `whisper_ros` Spanish stream launch):
+This uses the `tinyasr.yaml` configuration, which by default fixes recognition to English (`transcription.language: "en"`, `transcription.detect_language: false`, `beam_size: 8`) for accuracy and latency. To enable automatic multilingual selection among the loaded model's languages, set `transcription.detect_language` to `true` in `tinyasr.yaml` (or pass a custom `tinyasr_params_file`). For a Spanish-only stream with fixed language (faster, similar to the `whisper_ros` Spanish stream launch):
 
 ```shell
 ros2 launch tinyasr_bringup tinyasr-spanish-stream.launch.py
 ```
 
-The equivalent manual invocation is:
+The equivalent manual invocation is (the `stream` argument accepts `true`/`false` as well as `True`/`False`):
 
 ```shell
-ros2 launch tinyasr_bringup tinyasr.launch.py stream:=True
+ros2 launch tinyasr_bringup tinyasr.launch.py stream:=true
 ```
 
 On first use the models are downloaded from Hugging Face into `~/.cache/huggingface/hub`. The `.gz` files distributed on Hugging Face are decompressed next to the cached download before loading (`en-es-it-pt.tzf`, `silero_vad.onnx`, `tinypar.tpar`).
 
 ## Interfaces
 
-All nodes are launched in the `tinyasr` namespace:
+The `tinyasr` nodes are launched in the `tinyasr` namespace; the audio capturer runs in the `/audio` namespace and publishes `/audio/in`:
 
-| Interface                    | Type                                 | Direction | Description                                                |
-| ---------------------------- | ------------------------------------ | --------- | ---------------------------------------------------------- |
-| `/tinyasr/audio`             | `audio_common_msgs/msg/AudioStamped` | Sub       | Audio input consumed by `silero_vad_node` (silero_vad_ros) |
-| `/tinyasr/vad`               | `std_msgs/msg/Float32MultiArray`     | Pub/Sub   | Speech segments from Silero VAD to the ASR node            |
-| `/tinyasr/enable_vad`        | `std_srvs/srv/SetBool`               | Service   | Enables/disables Silero VAD (silero_vad_ros)               |
-| `/tinyasr/transcription`     | `tinyasr_msgs/msg/Transcription`     | Pub       | Continuous transcription output of `tinyasr_node`          |
-| `/tinyasr/listen`            | `tinyasr_msgs/action/STT`            | Action    | Listens for one utterance and returns its transcription    |
-| `/tinyasr/set_init_prompt`   | `tinyasr_msgs/srv/SetInitPrompt`     | Service   | Sets TinyASR context biasing text                          |
-| `/tinyasr/reset_init_prompt` | `std_srvs/srv/Empty`                 | Service   | Clears TinyASR context biasing text                        |
+| Interface                    | Type                                 | Direction | Description                                                                |
+| ---------------------------- | ------------------------------------ | --------- | -------------------------------------------------------------------------- |
+| `/audio/in`                  | `audio_common_msgs/msg/AudioStamped` | Pub/Sub   | Audio input published by `audio_capturer_node` and consumed by Silero VAD  |
+| `/tinyasr/vad`               | `std_msgs/msg/Float32MultiArray`     | Pub/Sub   | Speech segments from Silero VAD to the ASR node                            |
+| `/tinyasr/enable_vad`        | `std_srvs/srv/SetBool`               | Service   | Enables/disables Silero VAD (silero_vad_ros)                               |
+| `/tinyasr/transcription`     | `tinyasr_msgs/msg/Transcription`     | Pub       | Continuous transcription output of `tinyasr_node` (stream mode only)       |
+| `/tinyasr/listen`            | `tinyasr_msgs/action/STT`            | Action    | Listens for one utterance and returns its transcription (server mode only) |
+| `/tinyasr/set_init_prompt`   | `tinyasr_msgs/srv/SetInitPrompt`     | Service   | Sets TinyASR context biasing text (stream `tinyasr_node` only)             |
+| `/tinyasr/reset_init_prompt` | `std_srvs/srv/Empty`                 | Service   | Clears TinyASR context biasing text (stream `tinyasr_node` only)           |
 
 `set_init_prompt` is mapped to TinyASR's raw-text context biasing (`title` source, using `transcription.context_score`).
 
@@ -151,11 +155,13 @@ All nodes are launched in the `tinyasr` namespace:
 | `transcription.initial_prompt`  | `string` | `""`    | Initial context biasing text passed to TinyASR.                                                         |
 | `transcription.context_score`   | `float`  | `1.5`   | Context biasing score (`<= 0` uses TinyASR's default).                                                  |
 
+The table shows the node parameter defaults. The shipped `tinyasr.yaml` overrides `transcription.detect_language` to `false` and `transcription.beam_size` to `8` (fixed English); `tinyasr_spanish_stream.yaml` sets `transcription.language` to `"es"` with the same fixed-language settings.
+
 The Silero VAD node parameters are provided by `silero_vad_bringup/config/silero_vad.yaml` (`enabled`, `model.repo`, `model.filename`, `model.path`, `sample_rate`, `frame_size_ms`, `threshold`, `min_silence_ms`, `speech_pad_ms`). It is the only VAD model and the only VAD inference in the pipeline; TinyASR is loaded without a VAD model and treats each `/tinyasr/vad` segment as speech.
 
 ## Models
 
-Models are hosted at [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR). The default model, `models/en-es-it-pt.tzf.gz`, recognizes English, Spanish, Italian and Portuguese. Other repository files cover different language groups (`en-ru-uk`, `fr-de`, `zh`, `ja`, etc.). TinyASR recognizes exactly one language per utterance. By default `transcription.detect_language` is `true`, so the node decodes with each language of the loaded model and keeps the most confident transcription; set it to `false` and choose one with `transcription.language` (for example `"es"`) to skip automatic selection and reduce latency.
+Models are hosted at [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR). The default model, `models/en-es-it-pt.tzf.gz`, recognizes English, Spanish, Italian and Portuguese. Other repository files cover different language groups (`en-ru-uk`, `fr-de`, `zh`, `ja`, etc.). TinyASR recognizes exactly one language per utterance. The node parameter `transcription.detect_language` defaults to `true`, so the node decodes with each language of the loaded model and keeps the most confident transcription when it is enabled; the shipped `tinyasr.yaml` sets it to `false` with `transcription.language: "en"` to skip automatic selection and reduce latency. Set `transcription.detect_language` to `true` for automatic multilingual selection, or set it to `false` and choose one language with `transcription.language` (for example `"es"`).
 
 ## Demos
 
