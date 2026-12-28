@@ -1,6 +1,6 @@
 # tinyasr_ros
 
-This repository provides a set of ROS 2 packages to integrate [tinyasr](https://github.com/dkaraush/tinyasr) into ROS 2 using [audio_common](https://github.com/mgonzs13/audio_common). TinyASR is a lightweight, multilingual speech-to-text library with quantized INT4 models (75 languages). Like [whisper_ros](https://github.com/mgonzs13/whisper_ros), [silero-vad](https://github.com/snakers4/silero-vad) is used to perform VAD (Voice Activity Detection) through the external [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) repository.
+This repository provides a set of ROS 2 packages to integrate [TinyASR](https://github.com/dkaraush/tinyasr) into ROS 2 using [audio_common](https://github.com/mgonzs13/audio_common). TinyASR is a lightweight, multilingual speech-to-text library with quantized INT4 models (75 languages). Like [whisper_ros](https://github.com/mgonzs13/whisper_ros), [silero-vad](https://github.com/snakers4/silero-vad) is used to perform VAD (Voice Activity Detection) through the external [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) repository.
 
 <div align="center">
 
@@ -33,12 +33,12 @@ This repository provides a set of ROS 2 packages to integrate [tinyasr](https://
 | Package           | Description                                                                   |
 | ----------------- | ----------------------------------------------------------------------------- |
 | `tinyasr_msgs`    | Messages, services and action definitions (STT, Transcription, SetInitPrompt) |
-| `tinyasr_vendor`  | Builds and exports the tinyasr Rust static library and C headers              |
+| `tinyasr_vendor`  | Builds and exports the TinyASR Rust static library and C headers              |
 | `tinyasr_ros`     | `tinyasr_node` and `tinyasr_server_node`                                      |
 | `tinyasr_bringup` | Launch files and parameter files                                              |
 | `tinyasr_demos`   | Demo client node                                                              |
 
-> **Implementation note:** tinyasr itself is a zero-dependency Rust library that uses its own `.tzf` model format. VAD is provided by the external [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) project (`silero_vad_node`), which performs the only VAD inference. `tinyasr_vendor` builds the upstream tinyasr Rust static library and applies a small patch adding `tinyasr_file_score`/`tinyasr_file_score_tokens` (decoding log-probability for automatic language selection), `tinyasr_file_set_external_vad` and `tinyasr_load_file_no_vad` (tinyasr does not load or run a VAD model; `silero_vad_node` is the only VAD), and `tinyasr_file_set_blank_bias` (reduces blank-token dominance so short utterances are not transcribed as empty).
+> **Implementation note:** TinyASR itself is a zero-dependency Rust library that uses its own `.tzf` model format. VAD is provided by the external [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) project (`silero_vad_node`), which performs the only VAD inference. `tinyasr_vendor` builds the upstream TinyASR Rust static library and applies a small patch adding `tinyasr_file_score`/`tinyasr_file_score_tokens` (decoding log-probability for automatic language selection), `tinyasr_file_set_external_vad` and `tinyasr_load_file_no_vad` (TinyASR does not load or run a VAD model; `silero_vad_node` is the only VAD), and `tinyasr_file_set_blank_bias` (reduces blank-token dominance so short utterances are not transcribed as empty).
 
 ## Related Projects
 
@@ -58,7 +58,7 @@ rosdep install --from-paths src --ignore-src -r -y
 colcon build
 ```
 
-The `tinyasr_vendor` package sparse-clones the pinned upstream tinyasr commit (the upstream repository also stores ~1.3 GiB of model files, which are intentionally not fetched). To build offline or against an existing checkout, point CMake at it:
+The `tinyasr_vendor` package sparse-clones the pinned upstream TinyASR commit (the upstream repository also stores ~1.3 GiB of model files, which are intentionally not fetched). To build offline or against an existing checkout, point CMake at it:
 
 ```shell
 colcon build --cmake-args -DTINYASR_SOURCE_DIR=/path/to/tinyasr-src
@@ -80,7 +80,7 @@ docker run -it --rm tinyasr_ros
 
 ## Usage
 
-Run Silero VAD and tinyasr for STT:
+Run Silero VAD and TinyASR for STT:
 
 ```shell
 ros2 launch tinyasr_bringup tinyasr.launch.py
@@ -117,10 +117,10 @@ All nodes are launched in the `tinyasr` namespace:
 | `/tinyasr/enable_vad`        | `std_srvs/srv/SetBool`               | Service   | Enables/disables Silero VAD (silero_vad_ros)               |
 | `/tinyasr/transcription`     | `tinyasr_msgs/msg/Transcription`     | Pub       | Continuous transcription output of `tinyasr_node`          |
 | `/tinyasr/listen`            | `tinyasr_msgs/action/STT`            | Action    | Listens for one utterance and returns its transcription    |
-| `/tinyasr/set_init_prompt`   | `tinyasr_msgs/srv/SetInitPrompt`     | Service   | Sets tinyasr context biasing text                          |
-| `/tinyasr/reset_init_prompt` | `std_srvs/srv/Empty`                 | Service   | Clears tinyasr context biasing text                        |
+| `/tinyasr/set_init_prompt`   | `tinyasr_msgs/srv/SetInitPrompt`     | Service   | Sets TinyASR context biasing text                          |
+| `/tinyasr/reset_init_prompt` | `std_srvs/srv/Empty`                 | Service   | Clears TinyASR context biasing text                        |
 
-`set_init_prompt` is mapped to tinyasr's raw-text context biasing (`title` source, using `transcription.context_score`).
+`set_init_prompt` is mapped to TinyASR's raw-text context biasing (`title` source, using `transcription.context_score`).
 
 ## Params
 
@@ -145,17 +145,17 @@ All nodes are launched in the `tinyasr` namespace:
 | Param                           | Type     | Default | Description                                                                                             |
 | ------------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------- |
 | `transcription.language`        | `string` | `"en"`  | Language used when `detect_language` is `false`; also the fallback/tie-breaker in automatic mode.       |
-| `transcription.detect_language` | `bool`   | `true`  | Automatically choose the language among the loaded model's languages using tinyasr decoding confidence. |
+| `transcription.detect_language` | `bool`   | `true`  | Automatically choose the language among the loaded model's languages using TinyASR decoding confidence. |
 | `transcription.beam_size`       | `int32`  | `4`     | Beam width for the full-context decoding pass (`1` is greedy/fastest).                                  |
-| `transcription.n_threads`       | `int32`  | `4`     | Number of threads for tinyasr. Use `-1` to auto-detect from hardware concurrency.                       |
-| `transcription.initial_prompt`  | `string` | `""`    | Initial context biasing text passed to tinyasr.                                                         |
-| `transcription.context_score`   | `float`  | `1.5`   | Context biasing score (`<= 0` uses tinyasr's default).                                                  |
+| `transcription.n_threads`       | `int32`  | `4`     | Number of threads for TinyASR. Use `-1` to auto-detect from hardware concurrency.                       |
+| `transcription.initial_prompt`  | `string` | `""`    | Initial context biasing text passed to TinyASR.                                                         |
+| `transcription.context_score`   | `float`  | `1.5`   | Context biasing score (`<= 0` uses TinyASR's default).                                                  |
 
-The Silero VAD node parameters are provided by `silero_vad_bringup/config/silero_vad.yaml` (`enabled`, `model.repo`, `model.filename`, `model.path`, `sample_rate`, `frame_size_ms`, `threshold`, `min_silence_ms`, `speech_pad_ms`). It is the only VAD model and the only VAD inference in the pipeline; tinyasr is loaded without a VAD model and treats each `/tinyasr/vad` segment as speech.
+The Silero VAD node parameters are provided by `silero_vad_bringup/config/silero_vad.yaml` (`enabled`, `model.repo`, `model.filename`, `model.path`, `sample_rate`, `frame_size_ms`, `threshold`, `min_silence_ms`, `speech_pad_ms`). It is the only VAD model and the only VAD inference in the pipeline; TinyASR is loaded without a VAD model and treats each `/tinyasr/vad` segment as speech.
 
 ## Models
 
-Models are hosted at [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR). The default model, `models/en-es-it-pt.tzf.gz`, recognizes English, Spanish, Italian and Portuguese. Other repository files cover different language groups (`en-ru-uk`, `fr-de`, `zh`, `ja`, etc.). tinyasr recognizes exactly one language per utterance. By default `transcription.detect_language` is `true`, so the node decodes with each language of the loaded model and keeps the most confident transcription; set it to `false` and choose one with `transcription.language` (for example `"es"`) to skip automatic selection and reduce latency.
+Models are hosted at [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR). The default model, `models/en-es-it-pt.tzf.gz`, recognizes English, Spanish, Italian and Portuguese. Other repository files cover different language groups (`en-ru-uk`, `fr-de`, `zh`, `ja`, etc.). TinyASR recognizes exactly one language per utterance. By default `transcription.detect_language` is `true`, so the node decodes with each language of the loaded model and keeps the most confident transcription; set it to `false` and choose one with `transcription.language` (for example `"es"`) to skip automatic selection and reduce latency.
 
 ## Demos
 
