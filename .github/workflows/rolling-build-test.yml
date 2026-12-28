@@ -30,7 +30,6 @@ jobs:
           vcs-repo-file-url: ${GITHUB_WORKSPACE}/dependencies.repos
           target-ros2-distro: rolling
           coverage-result: false
-          skip-tests: true
           colcon-defaults: |
             {
               "test": {
