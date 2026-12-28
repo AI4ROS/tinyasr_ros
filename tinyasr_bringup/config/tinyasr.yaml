@@ -1,0 +1,22 @@
+/tinyasr/tinyasr_node:
+  ros__parameters:
+    # Recognizer model parameters
+    model:
+      repo: "TelegramMessenger/TinyASR"
+      filename: "models/en-es-it-pt.tzf.gz"
+      path: ""
+
+    # Paragraph / line-break model parameters (tinypar, optional)
+    para:
+      repo: "TelegramMessenger/TinyASR"
+      filename: "models/tinypar.tpar.gz"
+      path: ""
+
+    # Transcription parameters
+    transcription:
+      language: "es"
+      detect_language: false
+      beam_size: 4
+      n_threads: 4
+      initial_prompt: ""
+      context_score: 1.5

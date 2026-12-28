@@ -1,0 +1,84 @@
+// Copyright (c) 2026 Miguel Ángel González Santamarta
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+#include "tinyasr_ros/tinyasr_node.hpp"
+
+using namespace tinyasr_ros;
+using std::placeholders::_1;
+using std::placeholders::_2;
+
+TinyASRNode::TinyASRNode() : TinyASRBaseNode() {
+  RCLCPP_INFO(this->get_logger(), "TinyASR node started");
+}
+
+void TinyASRNode::activate_ros_interfaces() {
+  // services
+  this->set_init_prompt_service_ =
+      this->create_service<tinyasr_msgs::srv::SetInitPrompt>(
+          "set_init_prompt",
+          std::bind(&TinyASRNode::set_init_prompt_service_callback, this, _1,
+                    _2));
+  this->reset_init_prompt_service_ = this->create_service<std_srvs::srv::Empty>(
+      "reset_init_prompt",
+      std::bind(&TinyASRNode::reset_init_prompt_service_callback, this, _1,
+                _2));
+
+  // pubs, subs
+  this->publisher_ = this->create_publisher<tinyasr_msgs::msg::Transcription>(
+      "transcription", 10);
+  this->subscription_ =
+      this->create_subscription<std_msgs::msg::Float32MultiArray>(
+          "vad", 10, std::bind(&TinyASRNode::vad_callback, this, _1));
+}
+
+void TinyASRNode::deactivate_ros_interfaces() {
+
+  this->set_init_prompt_service_.reset();
+  this->set_init_prompt_service_ = nullptr;
+
+  this->reset_init_prompt_service_.reset();
+  this->reset_init_prompt_service_ = nullptr;
+
+  this->publisher_.reset();
+  this->publisher_ = nullptr;
+
+  this->subscription_.reset();
+  this->subscription_ = nullptr;
+}
+
+void TinyASRNode::vad_callback(
+    const std_msgs::msg::Float32MultiArray::SharedPtr msg) {
+
+  auto transcription_msg = this->transcribe(msg->data);
+  this->publisher_->publish(transcription_msg);
+}
+
+void TinyASRNode::set_init_prompt_service_callback(
+    const std::shared_ptr<tinyasr_msgs::srv::SetInitPrompt::Request> request,
+    std::shared_ptr<tinyasr_msgs::srv::SetInitPrompt::Response> response) {
+
+  this->tinyasr->set_init_prompt(request->prompt);
+  response->success = true;
+}
+
+void TinyASRNode::reset_init_prompt_service_callback(
+    const std::shared_ptr<std_srvs::srv::Empty::Request> request,
+    const std::shared_ptr<std_srvs::srv::Empty::Response> response) {
+
+  (void)request;
+  (void)response;
+
+  this->tinyasr->reset_init_prompt();
+}

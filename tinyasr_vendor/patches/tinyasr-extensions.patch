@@ -1,0 +1,292 @@
+diff --git a/include/tinyasr.h b/include/tinyasr.h
+index 2e97db7..273284f 100644
+--- a/include/tinyasr.h
++++ b/include/tinyasr.h
+@@ -46,6 +46,8 @@ tinyasr_models *tinyasr_load(const uint8_t *asr, size_t asr_len, const uint8_t *
+ /* Same as tinyasr_load, reading directly from disk paths (std builds): streams the .tzf one tensor at a time so the
+  * raw file buffer is never held in RAM alongside the packed model. */
+ tinyasr_models *tinyasr_load_file(const char *asr_path, const char *vad_path, char *err, size_t err_len);
++/* Like tinyasr_load_file, without a VAD model. The caller must use external VAD (e.g. tinyasr_file_set_external_vad). */
++tinyasr_models *tinyasr_load_file_no_vad(const char *asr_path, char *err, size_t err_len);
+ /* Optional paragraph / line-break model (.tpar, uncompressed, copied). Call after tinyasr_load while no session or
+  * file is running; NULL disables paragraphing. When loaded, both live sessions and file transcriptions insert "\n" or
+  * "\n\n" words (with join=true) at line and paragraph boundaries. Returns 1 on success, 0 on failure (reason in err). */
+@@ -164,6 +166,9 @@ void tinyasr_file_push(tinyasr_file *f, const float *pcm, size_t n);
+ void tinyasr_file_finish(tinyasr_file *f);
+ const char *tinyasr_file_lang(const tinyasr_file *f);
+ const char *tinyasr_file_next(tinyasr_file *f);
++float tinyasr_file_score(const tinyasr_file *f); /* mean token log-probability of the last piece returned by tinyasr_file_next; 0 for NULL */
++uint32_t tinyasr_file_score_tokens(const tinyasr_file *f); /* token count of the last piece; 0 for NULL */
++void tinyasr_file_set_external_vad(tinyasr_file *f, int32_t enabled); /* skip internal VAD; pumped audio is already segmented speech */
+ float tinyasr_file_progress(const tinyasr_file *f); /* 0..1 of audio pushed so far; -1 for NULL */
+ float tinyasr_file_position(const tinyasr_file *f); /* decoded position in seconds; -1 for NULL */
+ void tinyasr_file_free(tinyasr_file *f);
+diff --git a/src/ffi.rs b/src/ffi.rs
+index 4d4f8cc..f0d647a 100644
+--- a/src/ffi.rs
++++ b/src/ffi.rs
+@@ -259,6 +259,33 @@ pub unsafe extern "C" fn tinyasr_load_file(
+ }
+ 
+ /// Bind an optional `tinypar` model from a file path (std builds). Pass null or empty string to disable.
++/// Load the recognizer directly from disk without a VAD ONNX model (std builds). Useful when the
++/// caller segments speech with its own VAD and enables external-VAD mode on its transcription.
++#[cfg(feature = "std")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn tinyasr_load_file_no_vad(
++    asr_path: *const c_char,
++    err: *mut c_char,
++    err_len: usize,
++) -> *mut Models {
++    let r = (|| {
++        // SAFETY: caller passes null or NUL-terminated UTF-8 path strings.
++        let asr = unsafe { text(asr_path) };
++        if asr.is_empty() {
++            return Err("no recognizer model");
++        }
++        Models::load_file_no_vad(asr)
++    })();
++    match r {
++        Ok(m) => Box::into_raw(Box::new(m)),
++        Err(e) => {
++            // SAFETY: err is null or has err_len bytes.
++            unsafe { put_err(e, err, err_len) };
++            core::ptr::null_mut()
++        }
++    }
++}
++
+ #[cfg(feature = "std")]
+ #[unsafe(no_mangle)]
+ pub unsafe extern "C" fn tinyasr_set_para_file(
+@@ -534,6 +561,16 @@ pub unsafe extern "C" fn tinyasr_file_set_context(
+     f.f.set_context(&sources, score);
+ }
+ 
++/// Treat the pushed audio as already segmented speech: skip the internal Silero VAD inference and
++/// mark every frame as voiced. Call after `tinyasr_file_new` and before pushing audio.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn tinyasr_file_set_external_vad(f: *mut CFile, enabled: i32) {
++    // SAFETY: f is null or came from tinyasr_file_new.
++    if let Some(f) = unsafe { f.as_mut() } {
++        f.f.set_external_vad(enabled != 0);
++    }
++}
++
+ /// Append `n` samples (16 kHz mono float) to the file transcription.
+ #[unsafe(no_mangle)]
+ pub unsafe extern "C" fn tinyasr_file_push(f: *mut CFile, pcm: *const f32, n: usize) {
+@@ -576,6 +613,21 @@ pub unsafe extern "C" fn tinyasr_file_next(f: *mut CFile) -> *const c_char {
+     }
+ }
+ 
++/// Mean token log-probability of the last piece returned by `tinyasr_file_next` (0.0 for none or a null handle).
++/// Values are negative; closer to 0 means a more confident decoding. Useful to choose among languages.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn tinyasr_file_score(f: *const CFile) -> f32 {
++    // SAFETY: f is null or came from tinyasr_file_new.
++    unsafe { f.as_ref() }.map_or(0.0, |f| f.f.last_score().0)
++}
++
++/// Number of tokens in the last piece returned by `tinyasr_file_next` (0 for none or a null handle).
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn tinyasr_file_score_tokens(f: *const CFile) -> u32 {
++    // SAFETY: f is null or came from tinyasr_file_new.
++    unsafe { f.as_ref() }.map_or(0, |f| f.f.last_score().1)
++}
++
+ /// How far the file is recognized (0..1 of audio pushed so far); -1 for null.
+ #[unsafe(no_mangle)]
+ pub unsafe extern "C" fn tinyasr_file_progress(f: *const CFile) -> f32 {
+diff --git a/src/file.rs b/src/file.rs
+index d761668..cc1b209 100644
+--- a/src/file.rs
++++ b/src/file.rs
+@@ -35,6 +35,7 @@ pub struct Transcription<'m> {
+     vad: VadState,        // where the VAD is: its state, whether it's in speech, the global samples it has heard
+     vad_in: bool,
+     vad_done: usize,
++    external_vad: bool,   // frames are supplied by an external VAD (skip internal VAD inference)
+     lang: usize, // its place among the model's languages
+     beam: usize,
+     open0: usize,        // global frame where the next piece starts
+@@ -44,6 +45,9 @@ pub struct Transcription<'m> {
+     last_end: f64, // end of the last word given out (s)
+     para: crate::tinypar::ParaState,
+     pending: alloc::collections::VecDeque<Vec<Word>>, // multi-piece lookahead (~4 pieces) when tinypar is bound
++    pending_scores: alloc::collections::VecDeque<(f32, u32)>, // score/token count matching each pending piece
++    last_piece_score: f32, // mean token log-probability of the last returned piece
++    last_piece_tokens: u32, // non-EOU token count of the last returned piece
+     ctx_graph: Option<crate::context::ContextGraph>, // context biasing
+     eof: bool,
+ }
+@@ -58,9 +62,11 @@ impl<'m> Transcription<'m> {
+         let lang = m.one_lang(lang)?;
+         Ok(Transcription {
+             m, audio: Vec::new(), vf: Vec::new(), base_frame: 0, total_samples: 0, audio_eof: false,
+-            vad: VadState::new(), vad_in: false, vad_done: 0,
++            vad: VadState::new(), vad_in: false, vad_done: 0, external_vad: false,
+             lang, beam: beam.max(1), open0: 0, ctx: 0, eou_tried_to: 0, ended: true, last_end: 0.0,
+             para: crate::tinypar::ParaState::new(), pending: alloc::collections::VecDeque::new(),
++            pending_scores: alloc::collections::VecDeque::new(),
++            last_piece_score: 0.0, last_piece_tokens: 0,
+             ctx_graph: None, eof: false,
+         })
+     }
+@@ -151,6 +157,15 @@ impl<'m> Transcription<'m> {
+     /// piece doesn't wait for all of it to be heard.
+     fn heard_to(&mut self, to: usize) {
+         let to = to.min(self.total_frames());
++        if self.external_vad || self.m.vad.is_none() {
++            let want = to.saturating_sub(self.base_frame);
++            if self.vf.len() < want {
++                self.vf.resize(want, true);
++            }
++            self.vad_in = true;
++            self.vad_done = to.saturating_mul(FR as usize);
++            return;
++        }
+         let (vad_on, vad_off) = (self.m.asr.vad_on, self.m.asr.vad_off);
+         let base_samp = self.base_frame * FR as usize;
+         for f in self.base_frame + self.vf.len()..to {
+@@ -160,7 +175,10 @@ impl<'m> Transcription<'m> {
+                 let Some(chunk) = self.audio.get(off..off + CHUNK) else {
+                     break;
+                 };
+-                let p = self.m.vad.chunk(&mut self.vad, chunk);
++                let p = match self.m.vad.as_ref() {
++                    Some(vad) => vad.chunk(&mut self.vad, chunk),
++                    None => 1.0,
++                };
+                 self.vad_in = p > vad_on || (self.vad_in && p > vad_off);
+                 self.vad_done += CHUNK;
+             }
+@@ -189,6 +207,18 @@ impl<'m> Transcription<'m> {
+         self.m.code(self.lang)
+     }
+ 
++    /// Mean token log-probability of the last piece returned by `next()`, and its token count.
++    /// Higher (closer to 0) means a more confident decoding.
++    pub fn last_score(&self) -> (f32, u32) {
++        (self.last_piece_score, self.last_piece_tokens)
++    }
++
++    /// Treat the pushed audio as already segmented speech: skip the internal Silero VAD inference and
++    /// mark every frame as voiced. Useful when an external VAD node has already selected speech.
++    pub fn set_external_vad(&mut self, enabled: bool) {
++        self.external_vad = enabled;
++    }
++
+     /// Audio length fed so far (s).
+     pub fn duration(&self) -> f32 {
+         let padded = self.total_samples.div_ceil(FR as usize) * FR as usize;
+@@ -221,7 +251,10 @@ impl Iterator for Transcription<'_> {
+         if let Some(ref para) = m.para {
+             if self.pending.is_empty() && !self.eof {
+                 match m.with_threads(|| self.next_here()) {
+-                    Some(w) => self.pending.push_back(w),
++                    Some(w) => {
++                        self.pending.push_back(w);
++                        self.pending_scores.push_back(self.last_score());
++                    }
+                     None => {
+                         if self.audio_eof {
+                             self.eof = true;
+@@ -237,7 +270,10 @@ impl Iterator for Transcription<'_> {
+             // Buffer up to 4 upcoming pieces (~10-16 sentences) so tinypar has rich bidirectional future context!
+             while !ready && !self.eof && self.pending.len() < 5 {
+                 match m.with_threads(|| self.next_here()) {
+-                    Some(w) => self.pending.push_back(w),
++                    Some(w) => {
++                        self.pending.push_back(w);
++                        self.pending_scores.push_back(self.last_score());
++                    }
+                     None => {
+                         if self.audio_eof {
+                             self.eof = true;
+@@ -248,6 +284,10 @@ impl Iterator for Transcription<'_> {
+                 }
+             }
+             let cur_w = self.pending.pop_front()?;
++            if let Some((score, tokens)) = self.pending_scores.pop_front() {
++                self.last_piece_score = score;
++                self.last_piece_tokens = tokens;
++            }
+             let mut la_words = Vec::new();
+             for pw in &self.pending {
+                 la_words.extend_from_slice(pw);
+@@ -390,6 +430,15 @@ impl Transcription<'_> {
+                 ws[0].w = cap(&ws[0].w);
+             }
+             let out = self.out(&balance_quotes(ws));
++            let scored: Vec<&Token> = tk.iter().filter(|t| t.id != 12).collect();
++            if scored.is_empty() {
++                self.last_piece_score = 0.0;
++                self.last_piece_tokens = 0;
++            } else {
++                self.last_piece_score =
++                    scored.iter().map(|t| t.logp).sum::<f32>() / scored.len() as f32;
++                self.last_piece_tokens = scored.len() as u32;
++            }
+             self.open0 = next;
+             self.ctx = ctx;
+             self.eou_tried_to = 0;
+diff --git a/src/lib.rs b/src/lib.rs
+index 1928d30..09be001 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -147,7 +147,7 @@ pub struct Files<'a> {
+ /// The loaded models; read-only, so one instance can serve several sessions.
+ pub struct Models {
+     asr: model::Model,
+-    vad: Vad,
++    vad: Option<Vad>,
+     pub(crate) para: Option<tinypar::TinyPar>,
+     #[cfg(feature = "std")]
+     exec: Option<alloc::sync::Arc<par::Exec>>,
+@@ -157,7 +157,7 @@ impl Models {
+     pub fn load(f: Files) -> Result<Models, &'static str> {
+         Ok(Models {
+             asr: crate::model::Model::from_bytes(f.asr)?,
+-            vad: Vad::from_onnx(f.vad)?,
++            vad: Some(Vad::from_onnx(f.vad)?),
+             para: None,
+             #[cfg(feature = "std")]
+             exec: None,
+@@ -171,7 +171,19 @@ impl Models {
+         let vad_bytes = std::fs::read(vad).map_err(|_| "vad file: cannot read")?;
+         Ok(Models {
+             asr: crate::model::Model::from_file(asr.as_ref())?,
+-            vad: Vad::from_onnx(&vad_bytes)?,
++            vad: Some(Vad::from_onnx(&vad_bytes)?),
++            para: None,
++            exec: None,
++        })
++    }
++
++    /// Load the recognizer from disk without a VAD model. For callers that run their own external VAD
++    /// and use `Transcription::set_external_vad(true)`.
++    #[cfg(feature = "std")]
++    pub fn load_file_no_vad(asr: impl AsRef<std::path::Path>) -> Result<Models, &'static str> {
++        Ok(Models {
++            asr: crate::model::Model::from_file(asr.as_ref())?,
++            vad: None,
+             para: None,
+             exec: None,
+         })
+diff --git a/src/session.rs b/src/session.rs
+index 21ba657..cff71f9 100644
+--- a/src/session.rs
++++ b/src/session.rs
+@@ -540,7 +540,10 @@ impl<'m> Session<'m> {
+         let (vad_on, vad_off) = (self.m.asr.vad_on, self.m.asr.vad_off);
+         self.vbuf.extend_from_slice(&f);
+         while self.vbuf.len() >= CHUNK {
+-            let p = self.m.vad.chunk(&mut self.vst, &self.vbuf[..CHUNK]);
++            let p = match self.m.vad.as_ref() {
++                Some(vad) => vad.chunk(&mut self.vst, &self.vbuf[..CHUNK]),
++                None => 1.0,
++            };
+             self.vbuf.drain(..CHUNK);
+             self.v_on = p > vad_on || (self.v_on && p > vad_off);
+         }

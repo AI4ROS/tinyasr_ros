@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>tinyasr_ros</name>
+  <version>1.0.0</version>
+  <description>tinyasr for ROS 2</description>
+  <maintainer email="mgons@unileon.es">Miguel Ángel González Santamarta</maintainer>
+  <license>GPL-3.0-or-later</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_clang_format</test_depend>
+  <test_depend>ament_cmake_clang_format</test_depend>
+  <test_depend>ament_cmake_gtest</test_depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_action</depend>
+  <depend>rclcpp_lifecycle</depend>
+  <depend>std_msgs</depend>
+  <depend>std_srvs</depend>
+  <depend>audio_common_msgs</depend>
+  <depend>tinyasr_msgs</depend>
+  <depend>tinyasr_vendor</depend>
+  <depend>onnxruntime_vendor</depend>
+  <depend>tinyasr_hfhub_vendor</depend>
+  <depend>portaudio19-dev</depend>
+  <depend>zlib</depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
