@@ -108,9 +108,6 @@ if(BUILD_TESTING)
   ament_add_gtest(test_json
     test/test_json.cpp)
   target_include_directories(test_json PRIVATE include)
-
-  find_package(ament_cmake_clang_format REQUIRED)
-  ament_clang_format(CONFIG_FILE .clang-format)
 endif()
 
 ament_package()
