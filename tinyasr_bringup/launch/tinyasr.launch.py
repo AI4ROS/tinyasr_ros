@@ -38,7 +38,13 @@ def generate_launch_description():
 
     silero_vad_enabled_cmd = DeclareLaunchArgument(
         "silero_vad_enabled",
-        default_value=PythonExpression([LaunchConfiguration("stream")]),
+        default_value=PythonExpression(
+            [
+                "'True' if str('",
+                LaunchConfiguration("stream"),
+                "').lower() in ('true', '1') else 'False'",
+            ]
+        ),
         description="Whether to enable SileroVAD on startup (defaults to 'stream')",
     )
 
@@ -87,9 +93,7 @@ def generate_launch_description():
                 name="tinyasr_node",
                 namespace="tinyasr",
                 parameters=[LaunchConfiguration("tinyasr_params_file")],
-                condition=UnlessCondition(
-                    PythonExpression([LaunchConfiguration("stream")])
-                ),
+                condition=UnlessCondition(LaunchConfiguration("stream")),
             ),
             Node(
                 package="tinyasr_ros",
@@ -97,7 +101,7 @@ def generate_launch_description():
                 name="tinyasr_node",
                 namespace="tinyasr",
                 parameters=[LaunchConfiguration("tinyasr_params_file")],
-                condition=IfCondition(PythonExpression([LaunchConfiguration("stream")])),
+                condition=IfCondition(LaunchConfiguration("stream")),
             ),
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(
