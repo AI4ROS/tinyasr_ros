@@ -69,6 +69,44 @@ TEST(JsonParser, SkipsUnknownFields) {
   EXPECT_FALSE(words[0].join);
 }
 
+TEST(JsonParser, ParsesValidSurrogatePair) {
+  const std::string json = R"([{"text":"\ud83d\ude00","start":0.0,"end":1.0}])";
+
+  auto words = JsonParser(json).parse_words();
+
+  ASSERT_EQ(words.size(), 1u);
+  EXPECT_EQ(words[0].text, "\xF0\x9F\x98\x80");
+}
+
+TEST(JsonParser, RejectsInvalidSurrogates) {
+  for (const char *text :
+       {R"(\ud83d)", R"(\ude00)", R"(\ud83d\u0041)", R"(\ud83d\ud83d)"}) {
+    const std::string json =
+        R"([{"text":")" + std::string(text) + R"(","start":0.0,"end":1.0}])";
+    EXPECT_THROW(JsonParser(json).parse_words(), std::runtime_error) << text;
+  }
+}
+
+TEST(JsonParser, RejectsNonJsonNumbers) {
+  for (const char *number :
+       {"nan", "NaN", "inf", "+1", "01", "1.", ".5", "0x1p2", "1e"}) {
+    const std::string json =
+        R"([{"text":"a","start":)" + std::string(number) + R"(,"end":1.0}])";
+    EXPECT_THROW(JsonParser(json).parse_words(), std::runtime_error) << number;
+  }
+}
+
+TEST(JsonParser, ParsesJsonNumbers) {
+  const std::string json =
+      R"([{"text":"a","start":-1.25e-2,"end":1.0E+2,"join":false}])";
+
+  auto words = JsonParser(json).parse_words();
+
+  ASSERT_EQ(words.size(), 1u);
+  EXPECT_DOUBLE_EQ(words[0].start, -0.0125);
+  EXPECT_DOUBLE_EQ(words[0].end, 100.0);
+}
+
 TEST(JsonParser, RejectsMalformedInput) {
   EXPECT_THROW(JsonParser("[{\"text\":\"a\"").parse_words(),
                std::runtime_error);

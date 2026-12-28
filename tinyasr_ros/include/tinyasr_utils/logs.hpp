@@ -106,9 +106,11 @@ inline const char *extract_filename(const char *path) {
  * @param ... Additional arguments for the format string.
  */
 #define TINYASR_LOG_ERROR(text, ...)                                           \
-  if (tinyasr_utils::log_level >= tinyasr_utils::ERROR)                        \
-  tinyasr_utils::log_error(tinyasr_utils::extract_filename(__FILE__),          \
-                           __FUNCTION__, __LINE__, text, ##__VA_ARGS__)
+  do {                                                                         \
+    if (tinyasr_utils::log_level >= tinyasr_utils::ERROR)                      \
+      tinyasr_utils::log_error(tinyasr_utils::extract_filename(__FILE__),      \
+                               __FUNCTION__, __LINE__, text, ##__VA_ARGS__);   \
+  } while (0)
 
 /**
  * @brief Logs a warning message.
@@ -124,9 +126,11 @@ inline const char *extract_filename(const char *path) {
  * @param ... Additional arguments for the format string.
  */
 #define TINYASR_LOG_WARN(text, ...)                                            \
-  if (tinyasr_utils::log_level >= tinyasr_utils::WARN)                         \
-  tinyasr_utils::log_warn(tinyasr_utils::extract_filename(__FILE__),           \
-                          __FUNCTION__, __LINE__, text, ##__VA_ARGS__)
+  do {                                                                         \
+    if (tinyasr_utils::log_level >= tinyasr_utils::WARN)                       \
+      tinyasr_utils::log_warn(tinyasr_utils::extract_filename(__FILE__),       \
+                              __FUNCTION__, __LINE__, text, ##__VA_ARGS__);    \
+  } while (0)
 
 /**
  * @brief Logs an info message.
@@ -142,9 +146,11 @@ inline const char *extract_filename(const char *path) {
  * @param ... Additional arguments for the format string.
  */
 #define TINYASR_LOG_INFO(text, ...)                                            \
-  if (tinyasr_utils::log_level >= tinyasr_utils::INFO)                         \
-  tinyasr_utils::log_info(tinyasr_utils::extract_filename(__FILE__),           \
-                          __FUNCTION__, __LINE__, text, ##__VA_ARGS__)
+  do {                                                                         \
+    if (tinyasr_utils::log_level >= tinyasr_utils::INFO)                       \
+      tinyasr_utils::log_info(tinyasr_utils::extract_filename(__FILE__),       \
+                              __FUNCTION__, __LINE__, text, ##__VA_ARGS__);    \
+  } while (0)
 
 /**
  * @brief Logs a debug message.
@@ -160,9 +166,11 @@ inline const char *extract_filename(const char *path) {
  * @param ... Additional arguments for the format string.
  */
 #define TINYASR_LOG_DEBUG(text, ...)                                           \
-  if (tinyasr_utils::log_level >= tinyasr_utils::DEBUG)                        \
-  tinyasr_utils::log_debug(tinyasr_utils::extract_filename(__FILE__),          \
-                           __FUNCTION__, __LINE__, text, ##__VA_ARGS__)
+  do {                                                                         \
+    if (tinyasr_utils::log_level >= tinyasr_utils::DEBUG)                      \
+      tinyasr_utils::log_debug(tinyasr_utils::extract_filename(__FILE__),      \
+                               __FUNCTION__, __LINE__, text, ##__VA_ARGS__);   \
+  } while (0)
 
 /**
  * @brief Sets the log level for the logs.

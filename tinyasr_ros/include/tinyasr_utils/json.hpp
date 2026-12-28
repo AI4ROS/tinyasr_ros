@@ -199,15 +199,20 @@ private:
         break;
       case 'u': {
         std::uint32_t codepoint = this->parse_hex_quad();
-        if (codepoint >= 0xd800 && codepoint <= 0xdbff &&
-            this->pos_ + 1 < this->input_.size() &&
-            this->input_[this->pos_] == '\\' &&
-            this->input_[this->pos_ + 1] == 'u') {
+        if (codepoint >= 0xd800 && codepoint <= 0xdbff) {
+          if (this->pos_ + 1 >= this->input_.size() ||
+              this->input_[this->pos_] != '\\' ||
+              this->input_[this->pos_ + 1] != 'u') {
+            throw std::runtime_error("Unpaired high surrogate in JSON string");
+          }
           this->pos_ += 2;
           std::uint32_t low = this->parse_hex_quad();
-          if (low >= 0xdc00 && low <= 0xdfff) {
-            codepoint = 0x10000 + ((codepoint - 0xd800) << 10) + (low - 0xdc00);
+          if (low < 0xdc00 || low > 0xdfff) {
+            throw std::runtime_error("Invalid low surrogate in JSON string");
           }
+          codepoint = 0x10000 + ((codepoint - 0xd800) << 10) + (low - 0xdc00);
+        } else if (codepoint >= 0xdc00 && codepoint <= 0xdfff) {
+          throw std::runtime_error("Unpaired low surrogate in JSON string");
         }
         this->append_utf8(result, codepoint);
         break;
@@ -261,13 +266,72 @@ private:
   }
 
   double parse_number() {
-    const char *start = this->input_.c_str() + this->pos_;
-    char *end = nullptr;
-    double value = std::strtod(start, &end);
-    if (end == start) {
+    const std::size_t start = this->pos_;
+
+    auto is_digit = [](char character) {
+      return character >= '0' && character <= '9';
+    };
+
+    if (this->pos_ < this->input_.size() && this->input_[this->pos_] == '-') {
+      ++this->pos_;
+    }
+
+    if (this->pos_ >= this->input_.size()) {
       throw std::runtime_error("Invalid number in JSON");
     }
-    this->pos_ += static_cast<std::size_t>(end - start);
+
+    if (this->input_[this->pos_] == '0') {
+      ++this->pos_;
+      if (this->pos_ < this->input_.size() &&
+          is_digit(this->input_[this->pos_])) {
+        throw std::runtime_error("Invalid leading zero in JSON number");
+      }
+    } else if (this->input_[this->pos_] >= '1' &&
+               this->input_[this->pos_] <= '9') {
+      while (this->pos_ < this->input_.size() &&
+             is_digit(this->input_[this->pos_])) {
+        ++this->pos_;
+      }
+    } else {
+      throw std::runtime_error("Invalid number in JSON");
+    }
+
+    if (this->pos_ < this->input_.size() && this->input_[this->pos_] == '.') {
+      ++this->pos_;
+      if (this->pos_ >= this->input_.size() ||
+          !is_digit(this->input_[this->pos_])) {
+        throw std::runtime_error("Invalid fraction in JSON number");
+      }
+      while (this->pos_ < this->input_.size() &&
+             is_digit(this->input_[this->pos_])) {
+        ++this->pos_;
+      }
+    }
+
+    if (this->pos_ < this->input_.size() &&
+        (this->input_[this->pos_] == 'e' || this->input_[this->pos_] == 'E')) {
+      ++this->pos_;
+      if (this->pos_ < this->input_.size() &&
+          (this->input_[this->pos_] == '+' ||
+           this->input_[this->pos_] == '-')) {
+        ++this->pos_;
+      }
+      if (this->pos_ >= this->input_.size() ||
+          !is_digit(this->input_[this->pos_])) {
+        throw std::runtime_error("Invalid exponent in JSON number");
+      }
+      while (this->pos_ < this->input_.size() &&
+             is_digit(this->input_[this->pos_])) {
+        ++this->pos_;
+      }
+    }
+
+    std::string token = this->input_.substr(start, this->pos_ - start);
+    char *end = nullptr;
+    double value = std::strtod(token.c_str(), &end);
+    if (end != token.c_str() + token.size()) {
+      throw std::runtime_error("Invalid number in JSON");
+    }
     return value;
   }
 
