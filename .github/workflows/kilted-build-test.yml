@@ -19,7 +19,8 @@ jobs:
           RUSTUP_HOME: /usr/local/rustup
           CARGO_HOME: /usr/local/cargo
         run: |
-          apt update && apt updage -y
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
           apt-get install -y --no-install-recommends curl ca-certificates git
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path
           echo "/usr/local/cargo/bin" >> "${GITHUB_PATH}"
