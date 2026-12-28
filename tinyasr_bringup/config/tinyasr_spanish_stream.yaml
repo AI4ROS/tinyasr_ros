@@ -17,7 +17,7 @@
     transcription:
       language: "es"
       detect_language: false
-      beam_size: 4
+      beam_size: 8
       n_threads: 4
       initial_prompt: ""
       context_score: 1.5
