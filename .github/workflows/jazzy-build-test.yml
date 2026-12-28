@@ -1,0 +1,35 @@
+name: Jazzy Build and Test
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 5 * * 1"
+
+jobs:
+  jazzy_build_and_test:
+    runs-on: ubuntu-latest
+    container:
+      image: ros:jazzy
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends curl ca-certificates git
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          echo "${HOME}/.cargo/bin" >> "${GITHUB_PATH}"
+      - name: Build and Test
+        uses: ros-tooling/action-ros-ci@v0.4
+        with:
+          vcs-repo-file-url: ${GITHUB_WORKSPACE}/dependencies.repos
+          target-ros2-distro: jazzy
+          skip-tests: true
+          coverage-result: false
+          colcon-defaults: |
+            {
+              "test": {
+                "parallel-workers" : 1
+              }
+            }
