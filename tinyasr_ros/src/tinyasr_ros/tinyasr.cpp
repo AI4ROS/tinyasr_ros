@@ -29,6 +29,13 @@ using namespace tinyasr_ros;
 
 namespace {
 
+constexpr float TINYASR_SAMPLE_RATE = 16000.0f;
+// Very short utterances (a single word or a couple of words) make tinyasr's
+// full-context decoder emit only blanks. Use a small blank bias for them so
+// the best non-blank path is decoded instead of returning empty text.
+constexpr float SHORT_UTTERANCE_MAX_SECONDS = 3.0f;
+constexpr float SHORT_UTTERANCE_BLANK_BIAS = 2.0f;
+
 void append_words(const std::vector<tinyasr_utils::JsonWord> &words,
                   std::string &text) {
   for (const auto &word : words) {
@@ -102,6 +109,14 @@ transcribe_language(tinyasr_models *models, const std::string &language,
   // The ROS silero_vad_node has already segmented the audio into speech, so
   // disable tinyasr's internal VAD pass to keep a single VAD inference.
   tinyasr_file_set_external_vad(file, 1);
+
+  const float duration =
+      static_cast<float>(pcmf32.size()) / TINYASR_SAMPLE_RATE;
+  const float blank_bias =
+      duration > 0.0f && duration <= SHORT_UTTERANCE_MAX_SECONDS
+          ? SHORT_UTTERANCE_BLANK_BIAS
+          : 0.0f;
+  tinyasr_file_set_blank_bias(file, blank_bias);
 
   try {
     if (!initial_prompt.empty()) {

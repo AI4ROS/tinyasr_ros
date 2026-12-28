@@ -38,7 +38,7 @@ This repository provides a set of ROS 2 packages to integrate [tinyasr](https://
 | `tinyasr_bringup` | Launch files and parameter files                                              |
 | `tinyasr_demos`   | Demo client node                                                              |
 
-> **Implementation note:** tinyasr itself is a zero-dependency Rust library that uses its own `.tzf` model format. VAD is provided by the external [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) project (`silero_vad_node`), which performs the only VAD inference. `tinyasr_vendor` builds the upstream tinyasr Rust static library and applies a small patch adding `tinyasr_file_score`/`tinyasr_file_score_tokens` (decoding log-probability for automatic language selection), `tinyasr_file_set_external_vad` and `tinyasr_load_file_no_vad` (tinyasr does not load or run a VAD model; `silero_vad_node` is the only VAD).
+> **Implementation note:** tinyasr itself is a zero-dependency Rust library that uses its own `.tzf` model format. VAD is provided by the external [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) project (`silero_vad_node`), which performs the only VAD inference. `tinyasr_vendor` builds the upstream tinyasr Rust static library and applies a small patch adding `tinyasr_file_score`/`tinyasr_file_score_tokens` (decoding log-probability for automatic language selection), `tinyasr_file_set_external_vad` and `tinyasr_load_file_no_vad` (tinyasr does not load or run a VAD model; `silero_vad_node` is the only VAD), and `tinyasr_file_set_blank_bias` (reduces blank-token dominance so short utterances are not transcribed as empty).
 
 ## Related Projects
 

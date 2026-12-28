@@ -1,5 +1,5 @@
 diff --git a/include/tinyasr.h b/include/tinyasr.h
-index 2e97db7..273284f 100644
+index 2e97db7..fa7a3dd 100644
 --- a/include/tinyasr.h
 +++ b/include/tinyasr.h
 @@ -46,6 +46,8 @@ tinyasr_models *tinyasr_load(const uint8_t *asr, size_t asr_len, const uint8_t *
@@ -11,18 +11,19 @@ index 2e97db7..273284f 100644
  /* Optional paragraph / line-break model (.tpar, uncompressed, copied). Call after tinyasr_load while no session or
   * file is running; NULL disables paragraphing. When loaded, both live sessions and file transcriptions insert "\n" or
   * "\n\n" words (with join=true) at line and paragraph boundaries. Returns 1 on success, 0 on failure (reason in err). */
-@@ -164,6 +166,9 @@ void tinyasr_file_push(tinyasr_file *f, const float *pcm, size_t n);
+@@ -164,6 +166,10 @@ void tinyasr_file_push(tinyasr_file *f, const float *pcm, size_t n);
  void tinyasr_file_finish(tinyasr_file *f);
  const char *tinyasr_file_lang(const tinyasr_file *f);
  const char *tinyasr_file_next(tinyasr_file *f);
 +float tinyasr_file_score(const tinyasr_file *f); /* mean token log-probability of the last piece returned by tinyasr_file_next; 0 for NULL */
 +uint32_t tinyasr_file_score_tokens(const tinyasr_file *f); /* token count of the last piece; 0 for NULL */
 +void tinyasr_file_set_external_vad(tinyasr_file *f, int32_t enabled); /* skip internal VAD; pumped audio is already segmented speech */
++void tinyasr_file_set_blank_bias(tinyasr_file *f, float blank_bias); /* subtract from blank logits (0 disables); helps very short utterances */
  float tinyasr_file_progress(const tinyasr_file *f); /* 0..1 of audio pushed so far; -1 for NULL */
  float tinyasr_file_position(const tinyasr_file *f); /* decoded position in seconds; -1 for NULL */
  void tinyasr_file_free(tinyasr_file *f);
 diff --git a/src/ffi.rs b/src/ffi.rs
-index 4d4f8cc..f0d647a 100644
+index 4d4f8cc..c85016e 100644
 --- a/src/ffi.rs
 +++ b/src/ffi.rs
 @@ -259,6 +259,33 @@ pub unsafe extern "C" fn tinyasr_load_file(
@@ -59,7 +60,7 @@ index 4d4f8cc..f0d647a 100644
  #[cfg(feature = "std")]
  #[unsafe(no_mangle)]
  pub unsafe extern "C" fn tinyasr_set_para_file(
-@@ -534,6 +561,16 @@ pub unsafe extern "C" fn tinyasr_file_set_context(
+@@ -534,6 +561,26 @@ pub unsafe extern "C" fn tinyasr_file_set_context(
      f.f.set_context(&sources, score);
  }
  
@@ -73,10 +74,20 @@ index 4d4f8cc..f0d647a 100644
 +    }
 +}
 +
++/// Subtract `blank_bias` from the blank token's logits in the full-context decoder (0 disables; values <= 0 or
++/// non-finite disable it). Call after `tinyasr_file_new` and before pushing audio.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn tinyasr_file_set_blank_bias(f: *mut CFile, blank_bias: f32) {
++    // SAFETY: f is null or came from tinyasr_file_new.
++    if let Some(f) = unsafe { f.as_mut() } {
++        f.f.set_blank_bias(blank_bias);
++    }
++}
++
  /// Append `n` samples (16 kHz mono float) to the file transcription.
  #[unsafe(no_mangle)]
  pub unsafe extern "C" fn tinyasr_file_push(f: *mut CFile, pcm: *const f32, n: usize) {
-@@ -576,6 +613,21 @@ pub unsafe extern "C" fn tinyasr_file_next(f: *mut CFile) -> *const c_char {
+@@ -576,6 +623,21 @@ pub unsafe extern "C" fn tinyasr_file_next(f: *mut CFile) -> *const c_char {
      }
  }
  
@@ -99,18 +110,19 @@ index 4d4f8cc..f0d647a 100644
  #[unsafe(no_mangle)]
  pub unsafe extern "C" fn tinyasr_file_progress(f: *const CFile) -> f32 {
 diff --git a/src/file.rs b/src/file.rs
-index d761668..cc1b209 100644
+index d761668..c6b9ce0 100644
 --- a/src/file.rs
 +++ b/src/file.rs
-@@ -35,6 +35,7 @@ pub struct Transcription<'m> {
+@@ -35,6 +35,8 @@ pub struct Transcription<'m> {
      vad: VadState,        // where the VAD is: its state, whether it's in speech, the global samples it has heard
      vad_in: bool,
      vad_done: usize,
 +    external_vad: bool,   // frames are supplied by an external VAD (skip internal VAD inference)
++    blank_bias: f32,      // bias subtracted from the blank token's logits (0 disables)
      lang: usize, // its place among the model's languages
      beam: usize,
      open0: usize,        // global frame where the next piece starts
-@@ -44,6 +45,9 @@ pub struct Transcription<'m> {
+@@ -44,6 +46,9 @@ pub struct Transcription<'m> {
      last_end: f64, // end of the last word given out (s)
      para: crate::tinypar::ParaState,
      pending: alloc::collections::VecDeque<Vec<Word>>, // multi-piece lookahead (~4 pieces) when tinypar is bound
@@ -120,12 +132,12 @@ index d761668..cc1b209 100644
      ctx_graph: Option<crate::context::ContextGraph>, // context biasing
      eof: bool,
  }
-@@ -58,9 +62,11 @@ impl<'m> Transcription<'m> {
+@@ -58,9 +63,11 @@ impl<'m> Transcription<'m> {
          let lang = m.one_lang(lang)?;
          Ok(Transcription {
              m, audio: Vec::new(), vf: Vec::new(), base_frame: 0, total_samples: 0, audio_eof: false,
 -            vad: VadState::new(), vad_in: false, vad_done: 0,
-+            vad: VadState::new(), vad_in: false, vad_done: 0, external_vad: false,
++            vad: VadState::new(), vad_in: false, vad_done: 0, external_vad: false, blank_bias: 0.0,
              lang, beam: beam.max(1), open0: 0, ctx: 0, eou_tried_to: 0, ended: true, last_end: 0.0,
              para: crate::tinypar::ParaState::new(), pending: alloc::collections::VecDeque::new(),
 +            pending_scores: alloc::collections::VecDeque::new(),
@@ -133,7 +145,7 @@ index d761668..cc1b209 100644
              ctx_graph: None, eof: false,
          })
      }
-@@ -151,6 +157,15 @@ impl<'m> Transcription<'m> {
+@@ -151,6 +158,15 @@ impl<'m> Transcription<'m> {
      /// piece doesn't wait for all of it to be heard.
      fn heard_to(&mut self, to: usize) {
          let to = to.min(self.total_frames());
@@ -149,7 +161,7 @@ index d761668..cc1b209 100644
          let (vad_on, vad_off) = (self.m.asr.vad_on, self.m.asr.vad_off);
          let base_samp = self.base_frame * FR as usize;
          for f in self.base_frame + self.vf.len()..to {
-@@ -160,7 +175,10 @@ impl<'m> Transcription<'m> {
+@@ -160,7 +176,10 @@ impl<'m> Transcription<'m> {
                  let Some(chunk) = self.audio.get(off..off + CHUNK) else {
                      break;
                  };
@@ -161,7 +173,7 @@ index d761668..cc1b209 100644
                  self.vad_in = p > vad_on || (self.vad_in && p > vad_off);
                  self.vad_done += CHUNK;
              }
-@@ -189,6 +207,18 @@ impl<'m> Transcription<'m> {
+@@ -189,6 +208,24 @@ impl<'m> Transcription<'m> {
          self.m.code(self.lang)
      }
  
@@ -177,10 +189,16 @@ index d761668..cc1b209 100644
 +        self.external_vad = enabled;
 +    }
 +
++    /// Subtract `blank_bias` from the blank token's logits in the full-context decoder. A small positive
++    /// value helps decode very short utterances where the model otherwise predicts only blanks; 0 disables.
++    pub fn set_blank_bias(&mut self, blank_bias: f32) {
++        self.blank_bias = if blank_bias.is_finite() && blank_bias > 0.0 { blank_bias } else { 0.0 };
++    }
++
      /// Audio length fed so far (s).
      pub fn duration(&self) -> f32 {
          let padded = self.total_samples.div_ceil(FR as usize) * FR as usize;
-@@ -221,7 +251,10 @@ impl Iterator for Transcription<'_> {
+@@ -221,7 +258,10 @@ impl Iterator for Transcription<'_> {
          if let Some(ref para) = m.para {
              if self.pending.is_empty() && !self.eof {
                  match m.with_threads(|| self.next_here()) {
@@ -192,7 +210,7 @@ index d761668..cc1b209 100644
                      None => {
                          if self.audio_eof {
                              self.eof = true;
-@@ -237,7 +270,10 @@ impl Iterator for Transcription<'_> {
+@@ -237,7 +277,10 @@ impl Iterator for Transcription<'_> {
              // Buffer up to 4 upcoming pieces (~10-16 sentences) so tinypar has rich bidirectional future context!
              while !ready && !self.eof && self.pending.len() < 5 {
                  match m.with_threads(|| self.next_here()) {
@@ -204,7 +222,7 @@ index d761668..cc1b209 100644
                      None => {
                          if self.audio_eof {
                              self.eof = true;
-@@ -248,6 +284,10 @@ impl Iterator for Transcription<'_> {
+@@ -248,6 +291,10 @@ impl Iterator for Transcription<'_> {
                  }
              }
              let cur_w = self.pending.pop_front()?;
@@ -215,7 +233,20 @@ index d761668..cc1b209 100644
              let mut la_words = Vec::new();
              for pw in &self.pending {
                  la_words.extend_from_slice(pw);
-@@ -390,6 +430,15 @@ impl Transcription<'_> {
+@@ -333,10 +380,10 @@ impl Transcription<'_> {
+             let a = self.open0.saturating_sub(self.ctx).max(self.base_frame);
+             let cg = self.ctx_graph.as_ref();
+             let (tk, map) = match pre {
+-                Some((map, (enc, te))) => (self.m.asr.search(&enc, te, self.lang, self.beam, false, cg), map),
++                Some((map, (enc, te))) => (self.m.asr.search_nonempty(&enc, te, self.lang, self.beam, false, cg, self.blank_bias), map),
+                 None => {
+                     let (x, map) = compress(self.audio_slice(a, b), self.vf_slice(a, b), a as i64);
+-                    (self.m.asr.full(&x, self.lang, self.beam, false, cg), map)
++                    (self.m.asr.full(&x, self.lang, self.beam, false, cg, self.blank_bias), map)
+                 }
+             };
+             let tk: Vec<Token> = if map.is_empty() {
+@@ -390,6 +437,15 @@ impl Transcription<'_> {
                  ws[0].w = cap(&ws[0].w);
              }
              let out = self.out(&balance_quotes(ws));
@@ -274,10 +305,205 @@ index 1928d30..09be001 100644
              para: None,
              exec: None,
          })
+diff --git a/src/model.rs b/src/model.rs
+index d9b2588..2382c5d 100644
+--- a/src/model.rs
++++ b/src/model.rs
+@@ -2092,10 +2092,10 @@ impl Model {
+     }
+ 
+     /// Greedy RNN-T over encoder frames, continuing from `dec`.
+-    fn greedy(&self, enc: &[f32], t: usize, lang: usize, dec: &mut Decoding, frame0: u32) -> Vec<Token> {
++    fn greedy(&self, enc: &[f32], t: usize, lang: usize, dec: &mut Decoding, frame0: u32, blank_bias: f32) -> Vec<Token> {
+         self.ensure_lang(dec, lang);
+         if let Some(dur) = &self.dur {
+-            return self.greedy_tdt(dur, enc, t, lang, dec, frame0);
++            return self.greedy_tdt(dur, enc, t, lang, dec, frame0, blank_bias);
+         }
+         let ep = self.joiner.enc.apply(enc, t);
+         let jd = self.joiner.enc.n();
+@@ -2107,7 +2107,12 @@ impl Model {
+             for _ in 0..max_symbols() {
+                 let e = &ep[i * jd..(i + 1) * jd];
+                 crate::kernels::vector(#[inline(always)] || h.iter_mut().zip(e).zip(&dec.out).for_each(|((v, e), o)| *v = tanh(e + o)));
+-                let logit = out.apply(&h, 1);
++                let mut logit = out.apply(&h, 1);
++                if blank_bias > 0.0 {
++                    if let Some(blank) = ids.iter().position(|&id| id == 0) {
++                        logit[blank] -= blank_bias;
++                    }
++                }
+                 let (best, &m) = logit.iter().enumerate().fold((0, &f32::MIN), |a, b| if b.1 > a.1 { b } else { a });
+                 let id = ids[best];
+                 if id == 0 {
+@@ -2145,6 +2150,7 @@ impl Model {
+         frame0: u32,
+         beam: usize,
+         ctx: Option<&crate::context::ContextGraph>,
++        blank_bias: f32,
+     ) {
+         for h in hyps.iter_mut() {
+             self.ensure_lang(&mut h.dec, lang);
+@@ -2158,8 +2164,15 @@ impl Model {
+             cand.clear();
+             let nh = hyps.len();
+             let hrows = self.joint_rows(&ep, i, &hyps.iter().map(|h| &h.dec).collect::<Vec<_>>());
+-            let lg = out.apply(&hrows, nh);
++            let mut lg = out.apply(&hrows, nh);
+             let vn = lg.len() / nh;
++            if blank_bias > 0.0 {
++                if let Some(blank) = ids.iter().position(|&id| id == 0) {
++                    for row in lg.chunks_exact_mut(vn) {
++                        row[blank] -= blank_bias;
++                    }
++                }
++            }
+             for (hi, hy) in hyps.iter().enumerate() {
+                 let logit = &lg[hi * vn..(hi + 1) * vn];
+                 let m = logit.iter().cloned().fold(f32::MIN, f32::max);
+@@ -2217,6 +2230,7 @@ impl Model {
+         lang: usize,
+         beam: usize,
+         ctx: Option<&crate::context::ContextGraph>,
++        blank_bias: f32,
+     ) -> Vec<Token> {
+         let ep = self.joiner.enc.apply(enc, t);
+         let mut ihc = IhCache::default();
+@@ -2274,9 +2288,16 @@ impl Model {
+                 let mut stay: Vec<Hyp> = Vec::new(); // zero-duration tokens: same frame, next round
+                 let nh = cur.len();
+                 let hrows = self.joint_rows(&ep, i, &cur.iter().map(|h| &h.dec).collect::<Vec<_>>());
+-                let lgall = out.apply(&hrows, nh);
++                let mut lgall = out.apply(&hrows, nh);
+                 let ldall = dur.apply(&hrows, nh);
+                 let (vn, dn) = (lgall.len() / nh, ldall.len() / nh);
++                if blank_bias > 0.0 {
++                    if let Some(blank) = ids.iter().position(|&id| id == 0) {
++                        for row in lgall.chunks_exact_mut(vn) {
++                            row[blank] -= blank_bias;
++                        }
++                    }
++                }
+                 for (hi, hy) in cur.iter().enumerate() {
+                     lsm_into(&lgall[hi * vn..(hi + 1) * vn], &mut lt);
+                     lsm_into(&ldall[hi * dn..(hi + 1) * dn], &mut ld);
+@@ -2364,7 +2385,7 @@ impl Model {
+     /// TDT greedy (tdt_decode.py): after a token or blank the frame pointer moves on by the predicted duration (a blank
+     /// by at least 1; after TDT_MAX_SYM zero-duration tokens in a row by 1). A jump past this chunk's last frame is
+     /// carried into the next chunk (`dec.skip`).
+-    fn greedy_tdt(&self, dur: &Linear, enc: &[f32], t: usize, lang: usize, dec: &mut Decoding, frame0: u32) -> Vec<Token> {
++    fn greedy_tdt(&self, dur: &Linear, enc: &[f32], t: usize, lang: usize, dec: &mut Decoding, frame0: u32, blank_bias: f32) -> Vec<Token> {
+         let ep = self.joiner.enc.apply(enc, t);
+         let jd = self.joiner.enc.n();
+         let (out, ids) = &self.joiner.out[lang];
+@@ -2375,7 +2396,12 @@ impl Model {
+         while i < t {
+             let e = &ep[i * jd..(i + 1) * jd];
+             crate::kernels::vector(#[inline(always)] || h.iter_mut().zip(e).zip(&dec.out).for_each(|((v, e), o)| *v = tanh(e + o)));
+-            let logit = out.apply(&h, 1);
++            let mut logit = out.apply(&h, 1);
++            if blank_bias > 0.0 {
++                if let Some(blank) = ids.iter().position(|&id| id == 0) {
++                    logit[blank] -= blank_bias;
++                }
++            }
+             let dl = dur.apply(&h, 1);
+             let best = argmax(&logit, 0);
+             let id = ids[best];
+@@ -2407,13 +2433,24 @@ impl Model {
+     /// this thread alone (the encoder still on all): its steps are small, and the other threads sleep through it
+     /// instead of spinning between them (live re-decodes on a phone: ~10% fewer cycles, words ~7 ms later). The same
+     /// results either way.
+-    pub fn full(&self, audio: &[f32], lang: usize, beam: usize, serial_dec: bool, ctx: Option<&crate::context::ContextGraph>) -> Vec<Token> {
++    pub fn full(&self, audio: &[f32], lang: usize, beam: usize, serial_dec: bool, ctx: Option<&crate::context::ContextGraph>, blank_bias: f32) -> Vec<Token> {
+         match self.encode_audio(audio, lang) {
+-            Some((enc, te)) => self.search(&enc, te, lang, beam, serial_dec, ctx),
++            Some((enc, te)) => self.search_nonempty(&enc, te, lang, beam, serial_dec, ctx, blank_bias),
+             None => Vec::new(),
+         }
+     }
+ 
++    /// `search`, but when a positive `blank_bias` still yields no text tokens, retry the decoder on the same encoder
++    /// output with twice the bias. The encoder pass is reused, so this only costs a second beam search on short clips
++    /// where the model would otherwise return an empty transcription.
++    pub(crate) fn search_nonempty(&self, enc: &[f32], te: usize, lang: usize, beam: usize, serial_dec: bool, ctx: Option<&crate::context::ContextGraph>, blank_bias: f32) -> Vec<Token> {
++        let toks = self.search(enc, te, lang, beam, serial_dec, ctx, blank_bias);
++        if toks.iter().any(|t| t.id != 12) || blank_bias <= 0.0 || !blank_bias.is_finite() {
++            return toks;
++        }
++        self.search(enc, te, lang, beam, serial_dec, ctx, blank_bias * 2.0)
++    }
++
+     /// The full-context encoder output of `audio` (frames at 25 Hz x 512, their count); None if it is too short.
+     pub fn encode_audio(&self, audio: &[f32], lang: usize) -> Option<(Vec<f32>, usize)> {
+         let t = Fbank::num_frames(audio.len());
+@@ -2425,14 +2462,14 @@ impl Model {
+     }
+ 
+     /// The decoding of an encoder output (`te` frames): beam search, or greedy for `beam` 1.
+-    pub fn search(&self, enc: &[f32], te: usize, lang: usize, beam: usize, serial_dec: bool, ctx: Option<&crate::context::ContextGraph>) -> Vec<Token> {
++    pub fn search(&self, enc: &[f32], te: usize, lang: usize, beam: usize, serial_dec: bool, ctx: Option<&crate::context::ContextGraph>, blank_bias: f32) -> Vec<Token> {
+         let search = || {
+             if beam > 1 {
+                 if let Some(dur) = &self.dur {
+-                    return self.beam_tdt(dur, enc, te, lang, beam, ctx);
++                    return self.beam_tdt(dur, enc, te, lang, beam, ctx, blank_bias);
+                 }
+                 let mut hyps = self.start_beam(lang);
+-                self.beam_rnnt(enc, te, lang, &mut hyps, 0, beam, ctx);
++                self.beam_rnnt(enc, te, lang, &mut hyps, 0, beam, ctx, blank_bias);
+                 if let Some(cg) = ctx {
+                     for h in &mut hyps {
+                         h.logp += cg.finalize(h.ctx);
+@@ -2441,7 +2478,7 @@ impl Model {
+                 return Model::best(&hyps);
+             }
+             let mut dec = Decoding::new(self, lang);
+-            self.greedy(enc, te, lang, &mut dec, 0)
++            self.greedy(enc, te, lang, &mut dec, 0, blank_bias)
+         };
+         if serial_dec { crate::par::serial(search) } else { search() }
+     }
+@@ -2467,7 +2504,7 @@ impl Model {
+         }
+         let enc = &enc[..te * d];
+         let mut dec = Decoding::new(self, lang);
+-        let toks = self.greedy(enc, te, lang, &mut dec, 0);
++        let toks = self.greedy(enc, te, lang, &mut dec, 0, 0.0);
+         let p = self.head.as_ref().map(|h| {
+             let n = te.min(HEAD_K);
+             let mut last = vec![0.0; HEAD_K * d];
+@@ -2665,7 +2702,7 @@ impl<'m> Stream<'m> {
+                 self.enc.extend_from_slice(slice);
+             }
+             let frame0 = (self.chunks * out_step) as u32;
+-            return m.greedy(slice, take, self.lang, &mut self.dec, frame0);
++            return m.greedy(slice, take, self.lang, &mut self.dec, frame0, 0.0);
+         }
+         let Some(emb) = &m.embed else {
+             return Vec::new();
+@@ -2689,7 +2726,7 @@ impl<'m> Stream<'m> {
+             self.enc.extend_from_slice(&enc);
+         }
+         let frame0 = (self.chunks * t / 2) as u32;
+-        m.greedy(&enc, te, self.lang, &mut self.dec, frame0)
++        m.greedy(&enc, te, self.lang, &mut self.dec, frame0, 0.0)
+     }
+ }
+ 
 diff --git a/src/session.rs b/src/session.rs
-index 21ba657..cff71f9 100644
+index 21ba657..70f44ff 100644
 --- a/src/session.rs
 +++ b/src/session.rs
+@@ -363,7 +363,7 @@ impl<'m> Session<'m> {
+         // the search on this thread: other threads sleep through its small steps (fewer cycles, a few ms later);
+         // in low_cpu mode, mid-sentence live refreshes use greedy (beam 1), while sentence-end / finish use opt.beam
+         let beam = if self.opt.low_cpu && !final_pass { 1 } else { self.opt.beam };
+-        let tk = self.m.asr.full(&x, self.lang, beam, true, self.ctx_graph.as_ref());
++        let tk = self.m.asr.full(&x, self.lang, beam, true, self.ctx_graph.as_ref(), 0.0);
+         let secs = match (t0, self.now()) {
+             (Some(a), Some(b)) => b - a,
+             _ => x.len() as f64 / SR as f64 * self.opt.decode_rtf as f64,
 @@ -540,7 +540,10 @@ impl<'m> Session<'m> {
          let (vad_on, vad_off) = (self.m.asr.vad_on, self.m.asr.vad_off);
          self.vbuf.extend_from_slice(&f);
