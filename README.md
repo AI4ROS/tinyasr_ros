@@ -6,8 +6,8 @@ This repository provides a set of ROS 2 packages to integrate [tinyasr](https://
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/GitHub-GPL--3.0--or--later-informational)](https://www.gnu.org/licenses/gpl-3.0.en.html) [![GitHub release](https://img.shields.io/github/release/AI4ROS/tinyasr_ros.svg)](https://github.com/AI4ROS/tinyasr_ros/releases) [![Code Size](https://img.shields.io/github/languages/code-size/AI4ROS/tinyasr_ros.svg?branch=main)](https://github.com/AI4ROS/tinyasr_ros?branch=main) [![Last Commit](https://img.shields.io/github/last-commit/AI4ROS/tinyasr_ros.svg)](https://github.com/AI4ROS/tinyasr_ros/commits/main) [![GitHub issues](https://img.shields.io/github/issues/AI4ROS/tinyasr_ros)](https://github.com/AI4ROS/tinyasr_ros/issues) [![GitHub pull requests](https://img.shields.io/github/issues-pr/AI4ROS/tinyasr_ros)](https://github.com/AI4ROS/tinyasr_ros/pulls) [![Contributors](https://img.shields.io/github/contributors/AI4ROS/tinyasr_ros.svg)](https://github.com/AI4ROS/tinyasr_ros/graphs/contributors) [![Python Formatter Check](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/python-formatter.yml/badge.svg?branch=main)](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/python-formatter.yml?branch=main) [![C++ Formatter Check](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/cpp-formatter.yml/badge.svg?branch=main)](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/cpp-formatter.yml?branch=main) [![Doxygen Deployment](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/doxygen-deployment.yml/badge.svg)](https://ai4ros.github.io/tinyasr_ros/latest)
 
-| ROS 2 Distro |                           Branch                           |                                                                                                        Build status                                                                                                         |
-| :----------: | :--------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| ROS 2 Distro |                          Branch                           |                                                                                                     Build status                                                                                                     |
+| :----------: | :-------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
 |  **Humble**  | [`main`](https://github.com/AI4ROS/tinyasr_ros/tree/main) |  [![Humble Build](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/humble-build-test.yml/badge.svg?branch=main)](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/humble-build-test.yml?branch=main)   |
 |  **Jazzy**   | [`main`](https://github.com/AI4ROS/tinyasr_ros/tree/main) |    [![Jazzy Build](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/jazzy-build-test.yml/badge.svg?branch=main)](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/jazzy-build-test.yml?branch=main)    |
 |  **Kilted**  | [`main`](https://github.com/AI4ROS/tinyasr_ros/tree/main) |  [![Kilted Build](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/kilted-build-test.yml/badge.svg?branch=main)](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/kilted-build-test.yml?branch=main)   |
@@ -30,14 +30,13 @@ This repository provides a set of ROS 2 packages to integrate [tinyasr](https://
 
 ## Packages
 
-| Package                | Description                                                                   |
-| ---------------------- | ----------------------------------------------------------------------------- |
-| `tinyasr_msgs`         | Messages, services and action definitions (STT, Transcription, SetInitPrompt) |
-| `tinyasr_vendor`       | Builds and exports the tinyasr Rust static library and C headers              |
-| `tinyasr_hfhub_vendor` | Hugging Face Hub C++ client vendor package                                    |
-| `tinyasr_ros`          | `tinyasr_node` and `tinyasr_server_node`                                      |
-| `tinyasr_bringup`      | Launch files and parameter files                                              |
-| `tinyasr_demos`        | Demo client node                                                              |
+| Package           | Description                                                                   |
+| ----------------- | ----------------------------------------------------------------------------- |
+| `tinyasr_msgs`    | Messages, services and action definitions (STT, Transcription, SetInitPrompt) |
+| `tinyasr_vendor`  | Builds and exports the tinyasr Rust static library and C headers              |
+| `tinyasr_ros`     | `tinyasr_node` and `tinyasr_server_node`                                      |
+| `tinyasr_bringup` | Launch files and parameter files                                              |
+| `tinyasr_demos`   | Demo client node                                                              |
 
 > **Implementation note:** tinyasr itself is a zero-dependency Rust library that uses its own `.tzf` model format. VAD is provided by the external [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) project (`silero_vad_node`), which performs the only VAD inference. `tinyasr_vendor` builds the upstream tinyasr Rust static library and applies a small patch adding `tinyasr_file_score`/`tinyasr_file_score_tokens` (decoding log-probability for automatic language selection), `tinyasr_file_set_external_vad` and `tinyasr_load_file_no_vad` (tinyasr does not load or run a VAD model; `silero_vad_node` is the only VAD).
 
@@ -48,7 +47,7 @@ This repository provides a set of ROS 2 packages to integrate [tinyasr](https://
 
 ## Installation
 
-The Rust toolchain (`cargo` and `rustc`, edition 2024 support) is required to build `tinyasr_vendor`. VAD is provided by the `silero_vad_ros` repository, which is imported by `dependencies.repos` together with `audio_common`. The Hugging Face client and zlib dependencies are resolved by `rosdep` (`tinyasr_hfhub_vendor`, `zlib`).
+The Rust toolchain (`cargo` and `rustc`, edition 2024 support) is required to build `tinyasr_vendor`. VAD is provided by the `silero_vad_ros` repository, which is imported by `dependencies.repos` together with `audio_common` and `huggingface_hub_cpp`. The `zlib` dependency is resolved by `rosdep`.
 
 ```shell
 cd ~/ros2_ws/src

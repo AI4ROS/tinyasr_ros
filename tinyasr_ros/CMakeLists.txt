@@ -32,7 +32,7 @@ find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(tinyasr_msgs REQUIRED)
 find_package(tinyasr_vendor REQUIRED)
-find_package(tinyasr_hfhub_vendor REQUIRED)
+find_package(huggingface_hub_cpp REQUIRED)
 find_package(Threads REQUIRED)
 find_package(ZLIB REQUIRED)
 
@@ -54,7 +54,7 @@ target_link_libraries(tinyasr_node
   rclcpp::rclcpp
   rclcpp_lifecycle::rclcpp_lifecycle
   ${tinyasr_vendor_LIBRARIES}
-  tinyasr_hfhub_vendor::hfhub
+  huggingface_hub_cpp::huggingface_hub_cpp
   ZLIB::ZLIB
   Threads::Threads
   ${CMAKE_DL_LIBS}
@@ -78,7 +78,7 @@ target_link_libraries(tinyasr_server_node
   rclcpp_action::rclcpp_action
   rclcpp_lifecycle::rclcpp_lifecycle
   ${tinyasr_vendor_LIBRARIES}
-  tinyasr_hfhub_vendor::hfhub
+  huggingface_hub_cpp::huggingface_hub_cpp
   ZLIB::ZLIB
   Threads::Threads
   ${CMAKE_DL_LIBS}
