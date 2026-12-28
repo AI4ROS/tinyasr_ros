@@ -16,9 +16,11 @@
 #ifndef TINYASR_ROS__TINYASR_SERVER_NODE_HPP
 #define TINYASR_ROS__TINYASR_SERVER_NODE_HPP
 
+#include <chrono>
 #include <condition_variable>
 #include <memory>
 #include <mutex>
+#include <thread>
 
 #include <rclcpp_action/rclcpp_action.hpp>
 #include <std_msgs/msg/float32_multi_array.hpp>
@@ -47,6 +49,11 @@ public:
   TinyASRServerNode();
 
   /**
+   * @brief Destructor for the TinyASRServerNode class.
+   */
+  ~TinyASRServerNode() override;
+
+  /**
    * @brief Activates ROS interfaces including subscriptions, action servers,
    * and clients.
    */
@@ -62,8 +69,17 @@ protected:
   /**
    * @brief Enables or disables Silero VAD.
    * @param enable If true, enables Silero VAD; otherwise, disables it.
+   * @param timeout Maximum time to wait for the service to become ready.
+   * @return True when the request was sent (or no wait was requested and the
+   * service is ready); false when the service is unavailable.
    */
-  void enable_silero(bool enable);
+  bool enable_silero(bool enable, std::chrono::milliseconds timeout =
+                                      std::chrono::milliseconds(0));
+
+  /**
+   * @brief Signals the active goal to stop and joins the worker thread.
+   */
+  void stop_worker();
 
 private:
   /// The transcription message containing the converted text.
@@ -72,11 +88,23 @@ private:
   /// Whether a VAD result has been received for the active goal.
   bool transcription_received;
 
+  /// Whether cancellation was requested for the active goal.
+  bool cancel_requested;
+
+  /// Whether the node is deactivating/destroying and the worker must stop.
+  bool stop_requested;
+
   /// Mutex for synchronizing access to the transcription message.
   std::mutex transcription_mutex;
 
+  /// Mutex for synchronizing access to the active goal handle.
+  std::mutex goal_mutex;
+
   /// Condition variable for waiting on transcription updates.
   std::condition_variable transcription_cond;
+
+  /// Owned worker thread executing the active STT goal.
+  std::thread worker_thread_;
 
   /// Handle for the active STT goal.
   std::shared_ptr<GoalHandleSTT> goal_handle_;

@@ -13,8 +13,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+#include <chrono>
+#include <exception>
 #include <memory>
 #include <thread>
+#include <utility>
 
 #include "tinyasr_ros/tinyasr_server_node.hpp"
 
@@ -22,12 +25,32 @@ using namespace tinyasr_ros;
 using std::placeholders::_1;
 using std::placeholders::_2;
 
+namespace {
+
+constexpr std::chrono::milliseconds SERVICE_WAIT_TIMEOUT(1000);
+
+} // namespace
+
 TinyASRServerNode::TinyASRServerNode()
-    : TinyASRBaseNode(), transcription_received(false) {
+    : TinyASRBaseNode(), transcription_received(false), cancel_requested(false),
+      stop_requested(false) {
   RCLCPP_INFO(this->get_logger(), "TinyASRServer node started");
 }
 
+TinyASRServerNode::~TinyASRServerNode() { this->stop_worker(); }
+
 void TinyASRServerNode::activate_ros_interfaces() {
+  {
+    std::lock_guard<std::mutex> lock(this->transcription_mutex);
+    this->transcription_received = false;
+    this->cancel_requested = false;
+    this->stop_requested = false;
+  }
+  {
+    std::lock_guard<std::mutex> lock(this->goal_mutex);
+    this->goal_handle_ = nullptr;
+  }
+
   this->enable_silero_client_ =
       this->create_client<std_srvs::srv::SetBool>("enable_vad");
 
@@ -35,7 +58,6 @@ void TinyASRServerNode::activate_ros_interfaces() {
       this->create_subscription<std_msgs::msg::Float32MultiArray>(
           "vad", 10, std::bind(&TinyASRServerNode::vad_callback, this, _1));
 
-  this->goal_handle_ = nullptr;
   this->action_server_ = rclcpp_action::create_server<STT>(
       this, "listen", std::bind(&TinyASRServerNode::handle_goal, this, _1, _2),
       std::bind(&TinyASRServerNode::handle_cancel, this, _1),
@@ -43,6 +65,17 @@ void TinyASRServerNode::activate_ros_interfaces() {
 }
 
 void TinyASRServerNode::deactivate_ros_interfaces() {
+  this->stop_worker();
+  {
+    std::lock_guard<std::mutex> lock(this->transcription_mutex);
+    this->transcription_msg = tinyasr_msgs::msg::Transcription();
+    this->transcription_received = false;
+    this->cancel_requested = false;
+  }
+  {
+    std::lock_guard<std::mutex> lock(this->goal_mutex);
+    this->goal_handle_ = nullptr;
+  }
 
   this->enable_silero_client_.reset();
   this->enable_silero_client_ = nullptr;
@@ -54,13 +87,41 @@ void TinyASRServerNode::deactivate_ros_interfaces() {
   this->action_server_ = nullptr;
 }
 
-void TinyASRServerNode::enable_silero(bool enable) {
+void TinyASRServerNode::stop_worker() {
+  {
+    std::lock_guard<std::mutex> lock(this->transcription_mutex);
+    this->stop_requested = true;
+  }
+  this->transcription_cond.notify_all();
+
+  if (this->worker_thread_.joinable() &&
+      this->worker_thread_.get_id() != std::this_thread::get_id()) {
+    this->worker_thread_.join();
+  }
+}
+
+bool TinyASRServerNode::enable_silero(bool enable,
+                                      std::chrono::milliseconds timeout) {
+
+  if (!this->enable_silero_client_) {
+    return false;
+  }
+
+  if (!this->enable_silero_client_->service_is_ready()) {
+    if (timeout.count() <= 0 || !rclcpp::ok() ||
+        !this->enable_silero_client_->wait_for_service(timeout)) {
+      return false;
+    }
+  }
+
+  if (!rclcpp::ok()) {
+    return false;
+  }
 
   auto req = std::make_shared<std_srvs::srv::SetBool::Request>();
   req->data = enable;
-
-  this->enable_silero_client_->wait_for_service();
   this->enable_silero_client_->async_send_request(req);
+  return true;
 }
 
 void TinyASRServerNode::vad_callback(
@@ -85,6 +146,7 @@ TinyASRServerNode::handle_goal(const rclcpp_action::GoalUUID &uuid,
   (void)uuid;
   (void)goal;
 
+  std::lock_guard<std::mutex> lock(this->goal_mutex);
   if (this->goal_handle_ != nullptr && this->goal_handle_->is_active()) {
     return rclcpp_action::GoalResponse::REJECT;
   }
@@ -97,54 +159,153 @@ rclcpp_action::CancelResponse TinyASRServerNode::handle_cancel(
   (void)goal_handle;
 
   RCLCPP_INFO(this->get_logger(), "Received request to cancel TinyASR node");
-  this->enable_silero(false);
+  {
+    std::lock_guard<std::mutex> lock(this->transcription_mutex);
+    this->cancel_requested = true;
+  }
   this->transcription_cond.notify_all();
+  this->enable_silero(false);
 
   return rclcpp_action::CancelResponse::ACCEPT;
 }
 
 void TinyASRServerNode::handle_accepted(
     const std::shared_ptr<GoalHandleSTT> goal_handle) {
-  this->goal_handle_ = goal_handle;
-  std::thread{std::bind(&TinyASRServerNode::execute, this, _1), goal_handle}
-      .detach();
+
+  if (this->worker_thread_.joinable()) {
+    this->worker_thread_.join();
+  }
+
+  {
+    std::lock_guard<std::mutex> lock(this->goal_mutex);
+    this->goal_handle_ = goal_handle;
+  }
+
+  this->worker_thread_ =
+      std::thread(&TinyASRServerNode::execute, this, goal_handle);
 }
 
 void TinyASRServerNode::execute(
     const std::shared_ptr<GoalHandleSTT> goal_handle) {
 
-  // get goal data
-  this->goal_handle_ = goal_handle;
   auto goal = goal_handle->get_goal();
-
-  this->tinyasr->set_init_prompt(goal->prompt);
-
   auto result = std::make_shared<STT::Result>();
-  {
-    std::lock_guard<std::mutex> lock(this->transcription_mutex);
-    this->transcription_msg.text.clear();
-    this->transcription_received = false;
-  }
+  bool prompt_changed = false;
 
-  this->enable_silero(true);
-
-  // wait for text
-  {
-    std::unique_lock<std::mutex> lock(this->transcription_mutex);
-    while (!this->transcription_received && !goal_handle->is_canceling()) {
-      this->transcription_cond.wait(lock);
+  auto restore_prompt = [&]() {
+    if (prompt_changed) {
+      this->set_tinyasr_prompt(this->initial_prompt);
+      prompt_changed = false;
     }
-  }
+  };
 
-  // reset
-  this->tinyasr->reset_init_prompt();
-  this->enable_silero(false);
+  try {
+    bool stopping = false;
+    {
+      std::lock_guard<std::mutex> lock(this->transcription_mutex);
+      stopping = this->stop_requested;
+      if (!stopping) {
+        this->transcription_msg = tinyasr_msgs::msg::Transcription();
+        this->transcription_received = false;
+        this->cancel_requested = false;
+      }
+    }
 
-  if (goal_handle->is_canceling()) {
-    goal_handle->canceled(result);
+    if (stopping) {
+      if (goal_handle->is_active()) {
+        goal_handle->abort(result);
+      }
+      return;
+    }
 
-  } else {
-    result->transcription = this->transcription_msg;
-    goal_handle->succeed(result);
+    if (!this->has_tinyasr()) {
+      RCLCPP_ERROR(this->get_logger(),
+                   "Cannot execute STT goal: TinyASR is not initialized");
+      if (goal_handle->is_active()) {
+        goal_handle->abort(result);
+      }
+      return;
+    }
+
+    if (!goal->prompt.empty()) {
+      if (!this->set_tinyasr_prompt(goal->prompt)) {
+        RCLCPP_ERROR(this->get_logger(), "Failed to set initial prompt");
+        if (goal_handle->is_active()) {
+          goal_handle->abort(result);
+        }
+        return;
+      }
+      prompt_changed = true;
+    }
+
+    if (!this->enable_silero(true, SERVICE_WAIT_TIMEOUT)) {
+      RCLCPP_ERROR(this->get_logger(),
+                   "Failed to enable Silero VAD: service /enable_vad is not "
+                   "available");
+      restore_prompt();
+      bool cancelled = goal_handle->is_canceling();
+      {
+        std::lock_guard<std::mutex> lock(this->transcription_mutex);
+        cancelled = cancelled || this->cancel_requested;
+      }
+      if (goal_handle->is_active()) {
+        if (cancelled) {
+          goal_handle->canceled(result);
+        } else {
+          goal_handle->abort(result);
+        }
+      }
+      return;
+    }
+
+    // Wait for a transcription, cancellation, or shutdown/deactivation.
+    {
+      std::unique_lock<std::mutex> lock(this->transcription_mutex);
+      this->transcription_cond.wait(lock, [this]() {
+        return this->transcription_received || this->cancel_requested ||
+               this->stop_requested;
+      });
+    }
+
+    restore_prompt();
+    this->enable_silero(false);
+
+    bool cancelled = false;
+    bool stopped = false;
+    {
+      std::lock_guard<std::mutex> lock(this->transcription_mutex);
+      cancelled = this->cancel_requested || goal_handle->is_canceling();
+      stopped = this->stop_requested;
+      if (!cancelled && !stopped) {
+        result->transcription = this->transcription_msg;
+      }
+    }
+
+    if (!goal_handle->is_active()) {
+      return;
+    }
+
+    if (cancelled) {
+      goal_handle->canceled(result);
+    } else if (stopped) {
+      goal_handle->abort(result);
+    } else {
+      goal_handle->succeed(result);
+    }
+  } catch (const std::exception &e) {
+    RCLCPP_ERROR(this->get_logger(), "STT goal execution failed: %s", e.what());
+    restore_prompt();
+    this->enable_silero(false);
+    if (goal_handle->is_active()) {
+      goal_handle->abort(result);
+    }
+  } catch (...) {
+    RCLCPP_ERROR(this->get_logger(),
+                 "STT goal execution failed with an unknown error");
+    restore_prompt();
+    this->enable_silero(false);
+    if (goal_handle->is_active()) {
+      goal_handle->abort(result);
+    }
   }
 }

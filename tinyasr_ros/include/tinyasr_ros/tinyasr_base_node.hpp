@@ -17,6 +17,7 @@
 #define TINYASR_ROS__TINYASR_BASE_NODE_HPP
 
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -130,7 +131,27 @@ protected:
    */
   tinyasr_msgs::msg::Transcription transcribe(const std::vector<float> &audio);
 
+  /**
+   * @brief Checks whether the TinyASR instance is currently initialized.
+   */
+  bool has_tinyasr() const;
+
+  /**
+   * @brief Sets the context-biasing prompt on the TinyASR instance.
+   * @return True when the instance exists and the prompt was applied.
+   */
+  bool set_tinyasr_prompt(const std::string &prompt);
+
+  /**
+   * @brief Clears the context-biasing prompt on the TinyASR instance.
+   * @return True when the instance exists and the prompt was reset.
+   */
+  bool reset_tinyasr_prompt();
+
 private:
+  /// @brief Synchronizes TinyASR access between callbacks and worker threads.
+  mutable std::mutex tinyasr_mutex_;
+
   /// @brief Path to the uncompressed tinyasr recognizer model.
   std::string model_path_;
 

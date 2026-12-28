@@ -150,12 +150,13 @@ TinyASRBaseNode::on_activate(const rclcpp_lifecycle::State &) {
 
   RCLCPP_INFO(this->get_logger(), "[%s] Activating...", this->get_name());
 
-  this->tinyasr.reset();
   try {
-    this->tinyasr = std::make_shared<TinyASR>(
+    auto tinyasr = std::make_shared<TinyASR>(
         this->model_path_, this->para_model_path_, this->language,
         this->detect_language, this->beam_size_, this->n_threads_,
         this->initial_prompt, this->context_score);
+    std::lock_guard<std::mutex> lock(this->tinyasr_mutex_);
+    this->tinyasr = std::move(tinyasr);
   } catch (const std::exception &e) {
     RCLCPP_ERROR(this->get_logger(), "Failed to create TinyASR: %s", e.what());
     return rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::
@@ -175,10 +176,12 @@ TinyASRBaseNode::on_deactivate(const rclcpp_lifecycle::State &) {
 
   RCLCPP_INFO(this->get_logger(), "[%s] Deactivating...", this->get_name());
 
-  this->tinyasr.reset();
-  this->tinyasr = nullptr;
-
   this->deactivate_ros_interfaces();
+
+  {
+    std::lock_guard<std::mutex> lock(this->tinyasr_mutex_);
+    this->tinyasr.reset();
+  }
 
   RCLCPP_INFO(this->get_logger(), "[%s] Deactivated", this->get_name());
 
@@ -200,6 +203,13 @@ rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn
 TinyASRBaseNode::on_shutdown(const rclcpp_lifecycle::State &) {
 
   RCLCPP_INFO(this->get_logger(), "[%s] Shutting down...", this->get_name());
+
+  this->deactivate_ros_interfaces();
+  {
+    std::lock_guard<std::mutex> lock(this->tinyasr_mutex_);
+    this->tinyasr.reset();
+  }
+
   RCLCPP_INFO(this->get_logger(), "[%s] Shut down", this->get_name());
 
   return rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::
@@ -214,6 +224,7 @@ TinyASRBaseNode::transcribe(const std::vector<float> &audio) {
   msg.audio_time = static_cast<float>(audio.size()) / TINYASR_SAMPLE_RATE;
   msg.transcription_time = 0.0f;
 
+  std::lock_guard<std::mutex> lock(this->tinyasr_mutex_);
   if (!this->tinyasr) {
     RCLCPP_ERROR(this->get_logger(), "TinyASR is not initialized");
     return msg;
@@ -236,4 +247,27 @@ TinyASRBaseNode::transcribe(const std::vector<float> &audio) {
   RCLCPP_INFO(this->get_logger(), "Text heard: %s", msg.text.c_str());
 
   return msg;
+}
+
+bool TinyASRBaseNode::has_tinyasr() const {
+  std::lock_guard<std::mutex> lock(this->tinyasr_mutex_);
+  return this->tinyasr != nullptr;
+}
+
+bool TinyASRBaseNode::set_tinyasr_prompt(const std::string &prompt) {
+  std::lock_guard<std::mutex> lock(this->tinyasr_mutex_);
+  if (!this->tinyasr) {
+    return false;
+  }
+  this->tinyasr->set_init_prompt(prompt);
+  return true;
+}
+
+bool TinyASRBaseNode::reset_tinyasr_prompt() {
+  std::lock_guard<std::mutex> lock(this->tinyasr_mutex_);
+  if (!this->tinyasr) {
+    return false;
+  }
+  this->tinyasr->reset_init_prompt();
+  return true;
 }

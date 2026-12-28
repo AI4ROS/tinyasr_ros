@@ -69,8 +69,11 @@ void TinyASRNode::set_init_prompt_service_callback(
     const std::shared_ptr<tinyasr_msgs::srv::SetInitPrompt::Request> request,
     std::shared_ptr<tinyasr_msgs::srv::SetInitPrompt::Response> response) {
 
-  this->tinyasr->set_init_prompt(request->prompt);
-  response->success = true;
+  response->success = this->set_tinyasr_prompt(request->prompt);
+  if (!response->success) {
+    RCLCPP_WARN(this->get_logger(),
+                "Cannot set initial prompt: TinyASR is not initialized");
+  }
 }
 
 void TinyASRNode::reset_init_prompt_service_callback(
@@ -80,5 +83,8 @@ void TinyASRNode::reset_init_prompt_service_callback(
   (void)request;
   (void)response;
 
-  this->tinyasr->reset_init_prompt();
+  if (!this->reset_tinyasr_prompt()) {
+    RCLCPP_WARN(this->get_logger(),
+                "Cannot reset initial prompt: TinyASR is not initialized");
+  }
 }

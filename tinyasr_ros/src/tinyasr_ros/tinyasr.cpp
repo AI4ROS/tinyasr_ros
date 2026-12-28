@@ -273,7 +273,15 @@ std::vector<std::string> TinyASR::get_languages() const {
 }
 
 void TinyASR::set_language(const std::string &language) {
-  this->language_ = language;
+  const std::string trimmed = trim_string(language);
+  for (const auto &code : this->get_languages()) {
+    if (language_matches(code, trimmed)) {
+      this->language_ = code;
+      return;
+    }
+  }
+  TINYASR_LOG_WARN("Language '%s' is not available in this model",
+                   language.c_str());
 }
 
 void TinyASR::set_init_prompt(const std::string &prompt) {

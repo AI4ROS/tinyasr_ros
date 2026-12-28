@@ -21,8 +21,21 @@ int main(int argc, char *argv[]) {
   rclcpp::init(argc, argv);
 
   auto node = std::make_shared<TinyASRServerNode>();
-  node->configure();
-  node->activate();
+  CallbackReturn configure_result;
+  node->configure(configure_result);
+  if (configure_result != CallbackReturn::SUCCESS) {
+    RCLCPP_ERROR(node->get_logger(), "Failed to configure TinyASR server node");
+    rclcpp::shutdown();
+    return 1;
+  }
+
+  CallbackReturn activate_result;
+  node->activate(activate_result);
+  if (activate_result != CallbackReturn::SUCCESS) {
+    RCLCPP_ERROR(node->get_logger(), "Failed to activate TinyASR server node");
+    rclcpp::shutdown();
+    return 1;
+  }
 
   rclcpp::executors::SingleThreadedExecutor executor;
   executor.add_node(node->get_node_base_interface());

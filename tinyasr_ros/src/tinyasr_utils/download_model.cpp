@@ -13,10 +13,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+#include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <string>
 
+#include <unistd.h>
 #include <zlib.h>
 
 #include "tinyasr_utils/logs.hpp"
@@ -112,12 +115,24 @@ std::string download_model(const std::string &repo_id,
   // the C API expects the uncompressed .tzf/.onnx/.tpar/.bin files.
   std::string uncompressed_path = result.path.substr(0, result.path.size() - 3);
 
-  if (std::filesystem::exists(uncompressed_path) &&
-      std::filesystem::file_size(uncompressed_path) > 0) {
-    return uncompressed_path;
+  std::error_code error;
+  if (std::filesystem::exists(uncompressed_path, error) && !error) {
+    error.clear();
+    const auto uncompressed_size =
+        std::filesystem::file_size(uncompressed_path, error);
+    if (!error && uncompressed_size > 0) {
+      return uncompressed_path;
+    }
   }
 
-  std::string temporary_path = uncompressed_path + ".tmp";
+  static std::atomic<unsigned long long> temp_counter{0};
+  const auto timestamp = static_cast<unsigned long long>(
+      std::chrono::steady_clock::now().time_since_epoch().count());
+  const auto sequence = temp_counter.fetch_add(1, std::memory_order_relaxed);
+  std::string temporary_path =
+      uncompressed_path + ".tmp." +
+      std::to_string(static_cast<long long>(::getpid())) + "." +
+      std::to_string(timestamp) + "." + std::to_string(sequence);
   TINYASR_LOG_INFO("Decompressing '%s' to '%s'", result.path.c_str(),
                    uncompressed_path.c_str());
 
@@ -125,12 +140,26 @@ std::string download_model(const std::string &repo_id,
     return "";
   }
 
-  std::error_code error;
+  error.clear();
   std::filesystem::rename(temporary_path, uncompressed_path, error);
   if (error) {
+    const std::string rename_error = error.message();
+    std::error_code cleanup_error;
+    std::filesystem::remove(temporary_path, cleanup_error);
+
+    // Another process may have finished decompressing the same file first.
+    error.clear();
+    if (std::filesystem::exists(uncompressed_path, error) && !error) {
+      error.clear();
+      const auto uncompressed_size =
+          std::filesystem::file_size(uncompressed_path, error);
+      if (!error && uncompressed_size > 0) {
+        return uncompressed_path;
+      }
+    }
+
     TINYASR_LOG_ERROR("Failed to move '%s' to '%s': %s", temporary_path.c_str(),
-                      uncompressed_path.c_str(), error.message().c_str());
-    std::filesystem::remove(temporary_path, error);
+                      uncompressed_path.c_str(), rename_error.c_str());
     return "";
   }
 

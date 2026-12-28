@@ -62,7 +62,8 @@ public:
   /// @return A TranscriptionOutput structure containing the transcription text.
   TranscriptionOutput transcribe(const std::vector<float> &pcmf32);
 
-  /// Sets the language used for transcription.
+  /// Sets the language used for transcription if it is supported by the
+  /// loaded model; unsupported codes are ignored and logged as a warning.
   /// @param language Language code from the loaded model.
   void set_language(const std::string &language);
 
