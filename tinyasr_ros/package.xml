@@ -16,12 +16,9 @@
   <depend>rclcpp_lifecycle</depend>
   <depend>std_msgs</depend>
   <depend>std_srvs</depend>
-  <depend>audio_common_msgs</depend>
   <depend>tinyasr_msgs</depend>
   <depend>tinyasr_vendor</depend>
-  <depend>onnxruntime_vendor</depend>
   <depend>tinyasr_hfhub_vendor</depend>
-  <depend>portaudio19-dev</depend>
   <depend>zlib</depend>
   <export>
     <build_type>ament_cmake</build_type>

@@ -26,6 +26,9 @@ from ament_index_python.packages import get_package_share_directory
 def generate_launch_description():
 
     config_dir = os.path.join(get_package_share_directory("tinyasr_bringup"), "config")
+    silero_config_dir = os.path.join(
+        get_package_share_directory("silero_vad_bringup"), "config"
+    )
 
     stream_cmd = DeclareLaunchArgument(
         "stream",
@@ -53,7 +56,7 @@ def generate_launch_description():
 
     silero_vad_params_file_cmd = DeclareLaunchArgument(
         "silero_vad_params_file",
-        default_value=os.path.join(config_dir, "silero_vad.yaml"),
+        default_value=os.path.join(silero_config_dir, "silero_vad.yaml"),
         description="Path to the Silero VAD node parameters file",
     )
 
@@ -99,12 +102,13 @@ def generate_launch_description():
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(
                     os.path.join(
-                        get_package_share_directory("tinyasr_bringup"),
+                        get_package_share_directory("silero_vad_bringup"),
                         "launch",
                         "silero-vad.launch.py",
                     )
                 ),
                 launch_arguments={
+                    "namespace": "tinyasr",
                     "silero_vad_params_file": LaunchConfiguration(
                         "silero_vad_params_file"
                     ),

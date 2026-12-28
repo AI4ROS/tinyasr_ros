@@ -1,19 +1,32 @@
 # tinyasr_ros
 
-This repository provides a set of ROS 2 packages to integrate [tinyasr](https://github.com/dkaraush/tinyasr) into ROS 2 using [audio_common](https://github.com/mgonzs13/audio_common). TinyASR is a lightweight, multilingual speech-to-text library with quantized INT4 models (75 languages). Like [whisper_ros](https://github.com/mgonzs13/whisper_ros), [silero-vad](https://github.com/snakers4/silero-vad) is used to perform VAD (Voice Activity Detection).
+This repository provides a set of ROS 2 packages to integrate [tinyasr](https://github.com/dkaraush/tinyasr) into ROS 2 using [audio_common](https://github.com/mgonzs13/audio_common). TinyASR is a lightweight, multilingual speech-to-text library with quantized INT4 models (75 languages). Like [whisper_ros](https://github.com/mgonzs13/whisper_ros), [silero-vad](https://github.com/snakers4/silero-vad) is used to perform VAD (Voice Activity Detection) through the external [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) repository.
 
-> **Implementation note:** tinyasr itself is a zero-dependency Rust library that uses its own `.tzf` model format. The ROS 2 `silero_vad_node` is the same ONNX Runtime based node used by `whisper_ros` and links `onnxruntime_vendor`; it performs the only VAD inference. `tinyasr_vendor` builds the upstream tinyasr Rust static library and applies a small patch adding `tinyasr_file_score`/`tinyasr_file_score_tokens` (decoding log-probability for automatic language selection), `tinyasr_file_set_external_vad` and `tinyasr_load_file_no_vad` (tinyasr does not load or run a VAD model; `silero_vad_node` is the only VAD).
+<div align="center">
+
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/GitHub-GPL--3.0--or--later-informational)](https://www.gnu.org/licenses/gpl-3.0.en.html) [![GitHub release](https://img.shields.io/github/release/AI4ROS/tinyasr_ros.svg)](https://github.com/AI4ROS/tinyasr_ros/releases) [![Code Size](https://img.shields.io/github/languages/code-size/AI4ROS/tinyasr_ros.svg?branch=main)](https://github.com/AI4ROS/tinyasr_ros?branch=main) [![Last Commit](https://img.shields.io/github/last-commit/AI4ROS/tinyasr_ros.svg)](https://github.com/AI4ROS/tinyasr_ros/commits/main) [![GitHub issues](https://img.shields.io/github/issues/AI4ROS/tinyasr_ros)](https://github.com/AI4ROS/tinyasr_ros/issues) [![GitHub pull requests](https://img.shields.io/github/issues-pr/AI4ROS/tinyasr_ros)](https://github.com/AI4ROS/tinyasr_ros/pulls) [![Contributors](https://img.shields.io/github/contributors/AI4ROS/tinyasr_ros.svg)](https://github.com/AI4ROS/tinyasr_ros/graphs/contributors) [![Python Formatter Check](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/python-formatter.yml/badge.svg?branch=main)](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/python-formatter.yml?branch=main) [![C++ Formatter Check](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/cpp-formatter.yml/badge.svg?branch=main)](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/cpp-formatter.yml?branch=main) [![Doxygen Deployment](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/doxygen-deployment.yml/badge.svg)](https://ai4ros.github.io/tinyasr_ros/latest)
+
+| ROS 2 Distro |                           Branch                           |                                                                                                        Build status                                                                                                         |
+| :----------: | :--------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+|  **Humble**  | [`main`](https://github.com/AI4ROS/tinyasr_ros/tree/main) |  [![Humble Build](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/humble-build-test.yml/badge.svg?branch=main)](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/humble-build-test.yml?branch=main)   |
+|  **Jazzy**   | [`main`](https://github.com/AI4ROS/tinyasr_ros/tree/main) |    [![Jazzy Build](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/jazzy-build-test.yml/badge.svg?branch=main)](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/jazzy-build-test.yml?branch=main)    |
+|  **Kilted**  | [`main`](https://github.com/AI4ROS/tinyasr_ros/tree/main) |  [![Kilted Build](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/kilted-build-test.yml/badge.svg?branch=main)](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/kilted-build-test.yml?branch=main)   |
+| **Lyrical**  | [`main`](https://github.com/AI4ROS/tinyasr_ros/tree/main) | [![Lyrical Build](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/lyrical-build-test.yml/badge.svg?branch=main)](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/lyrical-build-test.yml?branch=main) |
+| **Rolling**  | [`main`](https://github.com/AI4ROS/tinyasr_ros/tree/main) | [![Rolling Build](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/rolling-build-test.yml/badge.svg?branch=main)](https://github.com/AI4ROS/tinyasr_ros/actions/workflows/rolling-build-test.yml?branch=main) |
+
+</div>
 
 ## Table of Contents
 
 1. [Packages](#packages)
-2. [Installation](#installation)
-3. [Usage](#usage)
-4. [Interfaces](#interfaces)
-5. [Params](#params)
-6. [Models](#models)
-7. [Demos](#demos)
-8. [License](#license)
+2. [Related Projects](#related-projects)
+3. [Installation](#installation)
+4. [Docker](#docker)
+5. [Usage](#usage)
+6. [Interfaces](#interfaces)
+7. [Params](#params)
+8. [Models](#models)
+9. [Demos](#demos)
 
 ## Packages
 
@@ -22,13 +35,20 @@ This repository provides a set of ROS 2 packages to integrate [tinyasr](https://
 | `tinyasr_msgs`         | Messages, services and action definitions (STT, Transcription, SetInitPrompt) |
 | `tinyasr_vendor`       | Builds and exports the tinyasr Rust static library and C headers              |
 | `tinyasr_hfhub_vendor` | Hugging Face Hub C++ client vendor package                                    |
-| `tinyasr_ros`          | `tinyasr_node`, `tinyasr_server_node` and `silero_vad_node`                   |
+| `tinyasr_ros`          | `tinyasr_node` and `tinyasr_server_node`                                      |
 | `tinyasr_bringup`      | Launch files and parameter files                                              |
 | `tinyasr_demos`        | Demo client node                                                              |
 
+> **Implementation note:** tinyasr itself is a zero-dependency Rust library that uses its own `.tzf` model format. VAD is provided by the external [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) project (`silero_vad_node`), which performs the only VAD inference. `tinyasr_vendor` builds the upstream tinyasr Rust static library and applies a small patch adding `tinyasr_file_score`/`tinyasr_file_score_tokens` (decoding log-probability for automatic language selection), `tinyasr_file_set_external_vad` and `tinyasr_load_file_no_vad` (tinyasr does not load or run a VAD model; `silero_vad_node` is the only VAD).
+
+## Related Projects
+
+- [whisper_ros](https://github.com/mgonzs13/whisper_ros) &rarr; Speech-to-text with whisper.cpp using `silero_vad_ros` for VAD.
+- [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) &rarr; Reusable Silero VAD node for ROS 2 used by `tinyasr_ros`.
+
 ## Installation
 
-The Rust toolchain (`cargo` and `rustc`, edition 2024 support) is required to build `tinyasr_vendor`. The Hugging Face client, ONNX Runtime and Silero VAD dependencies are resolved by `rosdep` from the ROS distribution (`tinyasr_hfhub_vendor`, `onnxruntime_vendor`, `portaudio19-dev`, `zlib`).
+The Rust toolchain (`cargo` and `rustc`, edition 2024 support) is required to build `tinyasr_vendor`. VAD is provided by the `silero_vad_ros` repository, which is imported by `dependencies.repos` together with `audio_common`. The Hugging Face client and zlib dependencies are resolved by `rosdep` (`tinyasr_hfhub_vendor`, `zlib`).
 
 ```shell
 cd ~/ros2_ws/src
@@ -43,6 +63,20 @@ The `tinyasr_vendor` package sparse-clones the pinned upstream tinyasr commit (t
 
 ```shell
 colcon build --cmake-args -DTINYASR_SOURCE_DIR=/path/to/tinyasr-src
+```
+
+## Docker
+
+Build the tinyasr_ros docker. You can choose the ROS 2 distribution with `ROS_DISTRO` (defaults to `jazzy`):
+
+```shell
+docker build -t tinyasr_ros --build-arg ROS_DISTRO=jazzy .
+```
+
+Run the docker container:
+
+```shell
+docker run -it --rm tinyasr_ros
 ```
 
 ## Usage
@@ -77,15 +111,15 @@ On first use the models are downloaded from Hugging Face into `~/.cache/huggingf
 
 All nodes are launched in the `tinyasr` namespace:
 
-| Interface                    | Type                                 | Direction | Description                                             |
-| ---------------------------- | ------------------------------------ | --------- | ------------------------------------------------------- |
-| `/tinyasr/audio`             | `audio_common_msgs/msg/AudioStamped` | Sub       | Audio input consumed by `silero_vad_node`               |
-| `/tinyasr/vad`               | `std_msgs/msg/Float32MultiArray`     | Pub/Sub   | Speech segments from Silero VAD to the ASR node         |
-| `/tinyasr/enable_vad`        | `std_srvs/srv/SetBool`               | Service   | Enables/disables Silero VAD                             |
-| `/tinyasr/transcription`     | `tinyasr_msgs/msg/Transcription`     | Pub       | Continuous transcription output of `tinyasr_node`       |
-| `/tinyasr/listen`            | `tinyasr_msgs/action/STT`            | Action    | Listens for one utterance and returns its transcription |
-| `/tinyasr/set_init_prompt`   | `tinyasr_msgs/srv/SetInitPrompt`     | Service   | Sets tinyasr context biasing text                       |
-| `/tinyasr/reset_init_prompt` | `std_srvs/srv/Empty`                 | Service   | Clears tinyasr context biasing text                     |
+| Interface                    | Type                                 | Direction | Description                                                |
+| ---------------------------- | ------------------------------------ | --------- | ---------------------------------------------------------- |
+| `/tinyasr/audio`             | `audio_common_msgs/msg/AudioStamped` | Sub       | Audio input consumed by `silero_vad_node` (silero_vad_ros) |
+| `/tinyasr/vad`               | `std_msgs/msg/Float32MultiArray`     | Pub/Sub   | Speech segments from Silero VAD to the ASR node            |
+| `/tinyasr/enable_vad`        | `std_srvs/srv/SetBool`               | Service   | Enables/disables Silero VAD (silero_vad_ros)               |
+| `/tinyasr/transcription`     | `tinyasr_msgs/msg/Transcription`     | Pub       | Continuous transcription output of `tinyasr_node`          |
+| `/tinyasr/listen`            | `tinyasr_msgs/action/STT`            | Action    | Listens for one utterance and returns its transcription    |
+| `/tinyasr/set_init_prompt`   | `tinyasr_msgs/srv/SetInitPrompt`     | Service   | Sets tinyasr context biasing text                          |
+| `/tinyasr/reset_init_prompt` | `std_srvs/srv/Empty`                 | Service   | Clears tinyasr context biasing text                        |
 
 `set_init_prompt` is mapped to tinyasr's raw-text context biasing (`title` source, using `transcription.context_score`).
 
@@ -118,7 +152,7 @@ All nodes are launched in the `tinyasr` namespace:
 | `transcription.initial_prompt`  | `string` | `""`    | Initial context biasing text passed to tinyasr.                                                         |
 | `transcription.context_score`   | `float`  | `1.5`   | Context biasing score (`<= 0` uses tinyasr's default).                                                  |
 
-The Silero VAD node keeps the same parameters as in `whisper_ros` (`enabled`, `model_repo`, `model_filename`, `model_path`, `sample_rate`, `frame_size_ms`, `threshold`, `min_silence_ms`, `speech_pad_ms`); see `tinyasr_bringup/config/silero_vad.yaml`. It is the only VAD model and the only VAD inference in the pipeline; tinyasr is loaded without a VAD model and treats each `/tinyasr/vad` segment as speech.
+The Silero VAD node parameters are provided by `silero_vad_bringup/config/silero_vad.yaml` (`enabled`, `model.repo`, `model.filename`, `model.path`, `sample_rate`, `frame_size_ms`, `threshold`, `min_silence_ms`, `speech_pad_ms`). It is the only VAD model and the only VAD inference in the pipeline; tinyasr is loaded without a VAD model and treats each `/tinyasr/vad` segment as speech.
 
 ## Models
 
@@ -137,9 +171,3 @@ Or try the example client node:
 ```shell
 ros2 run tinyasr_demos tinyasr_demo_node
 ```
-
-## License
-
-Copyright (c) 2026 Miguel Ángel González Santamarta.
-
-This repository is released under the GNU General Public License v3.0 or later (see `LICENSE`). The upstream tinyasr library and model files are also GPL-3.0-or-later; see `tinyasr_vendor`'s installed upstream `LICENSE` and the [tinyasr repository](https://github.com/dkaraush/tinyasr). The copied Silero VAD node files retain their original MIT license. The bundled `huggingface-hub-cpp` third-party license is installed by `tinyasr_hfhub_vendor`.
