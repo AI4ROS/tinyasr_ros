@@ -50,6 +50,19 @@ if(NOT EXISTS "${TINYASR_SOURCE_DIR}/src/lib.rs")
     message(FATAL_ERROR "Failed to clone tinyasr: ${TINYASR_CLONE_ERROR}")
   endif()
 
+  # Explicit cone mode ensures root files (Cargo.toml, LICENSE) are checked
+  # out with older Git versions (e.g. Ubuntu 22.04 / ROS 2 Humble).
+  execute_process(
+    COMMAND ${GIT_EXECUTABLE} -C ${TINYASR_SOURCE_DIR} sparse-checkout init
+            --cone
+    RESULT_VARIABLE TINYASR_SPARSE_INIT_RESULT
+    ERROR_VARIABLE TINYASR_SPARSE_INIT_ERROR
+  )
+  if(NOT TINYASR_SPARSE_INIT_RESULT EQUAL 0)
+    file(REMOVE_RECURSE "${TINYASR_SOURCE_DIR}")
+    message(FATAL_ERROR "Failed to initialize sparse-checkout: ${TINYASR_SPARSE_INIT_ERROR}")
+  endif()
+
   execute_process(
     COMMAND ${GIT_EXECUTABLE} -C ${TINYASR_SOURCE_DIR} sparse-checkout set
             src include
@@ -81,6 +94,26 @@ if(NOT EXISTS "${TINYASR_SOURCE_DIR}/src/lib.rs")
     file(REMOVE_RECURSE "${TINYASR_SOURCE_DIR}")
     message(FATAL_ERROR "Failed to checkout tinyasr commit: ${TINYASR_CHECKOUT_ERROR}")
   endif()
+endif()
+
+# Recover root files for checkouts created by older non-cone sparse setups.
+if(EXISTS "${TINYASR_SOURCE_DIR}/src/lib.rs" AND NOT EXISTS "${TINYASR_SOURCE_DIR}/Cargo.toml")
+  execute_process(
+    COMMAND ${GIT_EXECUTABLE} -C ${TINYASR_SOURCE_DIR} sparse-checkout init
+            --cone
+    RESULT_VARIABLE TINYASR_SPARSE_FIX_INIT_RESULT
+    ERROR_QUIET
+  )
+  execute_process(
+    COMMAND ${GIT_EXECUTABLE} -C ${TINYASR_SOURCE_DIR} sparse-checkout set
+            src include
+    RESULT_VARIABLE TINYASR_SPARSE_FIX_RESULT
+    ERROR_QUIET
+  )
+endif()
+
+if(NOT EXISTS "${TINYASR_SOURCE_DIR}/Cargo.toml")
+  message(FATAL_ERROR "tinyasr checkout is missing ${TINYASR_SOURCE_DIR}/Cargo.toml")
 endif()
 
 # Add small C API extensions: decoding confidence (mean token log-probability)
