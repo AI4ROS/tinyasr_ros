@@ -26,7 +26,7 @@ TinyASRNode::TinyASRNode() : TinyASRBaseNode() {
 void TinyASRNode::activate_ros_interfaces() {
   // services
   this->set_init_prompt_service_ =
-      this->create_service<tinyasr_msgs::srv::SetInitPrompt>(
+      this->create_service<audio_common_msgs::srv::SetInitPrompt>(
           "set_init_prompt",
           std::bind(&TinyASRNode::set_init_prompt_service_callback, this, _1,
                     _2));
@@ -34,10 +34,16 @@ void TinyASRNode::activate_ros_interfaces() {
       "reset_init_prompt",
       std::bind(&TinyASRNode::reset_init_prompt_service_callback, this, _1,
                 _2));
+  this->set_language_service_ =
+      this->create_service<audio_common_msgs::srv::SetLanguage>(
+          "set_language",
+          std::bind(&TinyASRNode::set_language_service_callback, this, _1,
+                    _2));
 
   // pubs, subs
-  this->publisher_ = this->create_publisher<tinyasr_msgs::msg::Transcription>(
-      "transcription", 10);
+  this->publisher_ =
+      this->create_publisher<audio_common_msgs::msg::Transcription>(
+          "transcription", 10);
   this->subscription_ =
       this->create_subscription<std_msgs::msg::Float32MultiArray>(
           "vad", 10, std::bind(&TinyASRNode::vad_callback, this, _1));
@@ -50,6 +56,9 @@ void TinyASRNode::deactivate_ros_interfaces() {
 
   this->reset_init_prompt_service_.reset();
   this->reset_init_prompt_service_ = nullptr;
+
+  this->set_language_service_.reset();
+  this->set_language_service_ = nullptr;
 
   this->publisher_.reset();
   this->publisher_ = nullptr;
@@ -66,8 +75,9 @@ void TinyASRNode::vad_callback(
 }
 
 void TinyASRNode::set_init_prompt_service_callback(
-    const std::shared_ptr<tinyasr_msgs::srv::SetInitPrompt::Request> request,
-    std::shared_ptr<tinyasr_msgs::srv::SetInitPrompt::Response> response) {
+    const std::shared_ptr<audio_common_msgs::srv::SetInitPrompt::Request>
+        request,
+    std::shared_ptr<audio_common_msgs::srv::SetInitPrompt::Response> response) {
 
   response->success = this->set_tinyasr_prompt(request->prompt);
   if (!response->success) {
@@ -86,5 +96,17 @@ void TinyASRNode::reset_init_prompt_service_callback(
   if (!this->reset_tinyasr_prompt()) {
     RCLCPP_WARN(this->get_logger(),
                 "Cannot reset initial prompt: TinyASR is not initialized");
+  }
+}
+
+void TinyASRNode::set_language_service_callback(
+    const std::shared_ptr<audio_common_msgs::srv::SetLanguage::Request> request,
+    std::shared_ptr<audio_common_msgs::srv::SetLanguage::Response> response) {
+
+  response->success = this->set_tinyasr_language(request->language);
+  if (!response->success) {
+    RCLCPP_WARN(this->get_logger(),
+                "Cannot set language: TinyASR is not initialized or the "
+                "language is not supported");
   }
 }

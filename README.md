@@ -32,7 +32,6 @@ This repository provides a set of ROS 2 packages to integrate [TinyASR](https://
 
 | Package           | Description                                                                   |
 | ----------------- | ----------------------------------------------------------------------------- |
-| `tinyasr_msgs`    | Messages, services and action definitions (STT, Transcription, SetInitPrompt) |
 | `tinyasr_vendor`  | Builds and exports the TinyASR Rust static library and C headers              |
 | `tinyasr_ros`     | `tinyasr_node` and `tinyasr_server_node`                                      |
 | `tinyasr_bringup` | Launch files and parameter files                                              |
@@ -119,12 +118,13 @@ The `tinyasr` nodes are launched in the `tinyasr` namespace; the audio capturer 
 | `/audio/in`                  | `audio_common_msgs/msg/AudioStamped` | Pub/Sub   | Audio input published by `audio_capturer_node` and consumed by Silero VAD  |
 | `/tinyasr/vad`               | `std_msgs/msg/Float32MultiArray`     | Pub/Sub   | Speech segments from Silero VAD to the ASR node                            |
 | `/tinyasr/enable_vad`        | `std_srvs/srv/SetBool`               | Service   | Enables/disables Silero VAD (silero_vad_ros)                               |
-| `/tinyasr/transcription`     | `tinyasr_msgs/msg/Transcription`     | Pub       | Continuous transcription output of `tinyasr_node` (stream mode only)       |
-| `/tinyasr/listen`            | `tinyasr_msgs/action/STT`            | Action    | Listens for one utterance and returns its transcription (server mode only) |
-| `/tinyasr/set_init_prompt`   | `tinyasr_msgs/srv/SetInitPrompt`     | Service   | Sets TinyASR context biasing text (stream `tinyasr_node` only)             |
+| `/tinyasr/transcription`     | `audio_common_msgs/msg/Transcription` | Pub       | Continuous transcription output of `tinyasr_node` (stream mode only)       |
+| `/tinyasr/listen`            | `audio_common_msgs/action/STT`        | Action    | Listens for one utterance and returns its transcription (server mode only) |
+| `/tinyasr/set_init_prompt`   | `audio_common_msgs/srv/SetInitPrompt` | Service   | Sets TinyASR context biasing text (stream `tinyasr_node` only)             |
 | `/tinyasr/reset_init_prompt` | `std_srvs/srv/Empty`                 | Service   | Clears TinyASR context biasing text (stream `tinyasr_node` only)           |
+| `/tinyasr/set_language`      | `audio_common_msgs/srv/SetLanguage`   | Service   | Sets TinyASR language (stream `tinyasr_node` only)                         |
 
-`set_init_prompt` is mapped to TinyASR's raw-text context biasing (`title` source, using `transcription.context_score`).
+`set_init_prompt` is mapped to TinyASR's raw-text context biasing (`title` source, using `transcription.context_score`). `set_language` accepts a language code, `"auto"` for automatic detection, or an empty string to restore the configured default.
 
 ## Params
 
@@ -168,7 +168,7 @@ Models are hosted at [TelegramMessenger/TinyASR](https://huggingface.co/Telegram
 Send a goal action to listen:
 
 ```shell
-ros2 action send_goal /tinyasr/listen tinyasr_msgs/action/STT "{}"
+ros2 action send_goal /tinyasr/listen audio_common_msgs/action/STT "{}"
 ```
 
 Or try the example client node:

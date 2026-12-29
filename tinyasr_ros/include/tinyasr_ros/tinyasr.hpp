@@ -25,6 +25,9 @@
 struct TranscriptionOutput {
   /// The transcribed text.
   std::string text;
+
+  /// The language code used or detected for the transcription.
+  std::string language;
 };
 
 namespace tinyasr_ros {
@@ -65,7 +68,13 @@ public:
   /// Sets the language used for transcription if it is supported by the
   /// loaded model; unsupported codes are ignored and logged as a warning.
   /// @param language Language code from the loaded model.
-  void set_language(const std::string &language);
+  /// @return True when the language is supported and was applied.
+  bool set_language(const std::string &language);
+
+  /// Enables or disables automatic language detection.
+  /// @param detect_language Whether to detect the language from decoding
+  /// confidence.
+  void set_detect_language(bool detect_language);
 
   /// Trims leading and trailing whitespace from the input string.
   /// @param text The string to trim.

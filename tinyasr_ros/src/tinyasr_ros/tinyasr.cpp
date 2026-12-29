@@ -272,16 +272,23 @@ std::vector<std::string> TinyASR::get_languages() const {
   return languages;
 }
 
-void TinyASR::set_language(const std::string &language) {
+bool TinyASR::set_language(const std::string &language) {
   const std::string trimmed = trim_string(language);
   for (const auto &code : this->get_languages()) {
     if (language_matches(code, trimmed)) {
       this->language_ = code;
-      return;
+      return true;
     }
   }
   TINYASR_LOG_WARN("Language '%s' is not available in this model",
                    language.c_str());
+  return false;
+}
+
+void TinyASR::set_detect_language(bool detect_language) {
+  TINYASR_LOG_DEBUG("Setting detect_language=%s",
+                    detect_language ? "true" : "false");
+  this->detect_language_ = detect_language;
 }
 
 void TinyASR::set_init_prompt(const std::string &prompt) {
@@ -324,6 +331,7 @@ TranscriptionOutput TinyASR::transcribe(const std::vector<float> &pcmf32) {
         this->models_, this->language_, pcmf32, this->beam_size_,
         this->initial_prompt_, this->context_score_);
     result.text = candidate.text;
+    result.language = this->language_;
     return result;
   }
 
@@ -367,6 +375,7 @@ TranscriptionOutput TinyASR::transcribe(const std::vector<float> &pcmf32) {
   TINYASR_LOG_INFO("Selected language: %s (score=%.3f, tokens=%u)",
                    best_language.c_str(), best.score, best.tokens);
   result.text = best.text;
+  result.language = best_language;
   return result;
 }
 

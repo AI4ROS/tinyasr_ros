@@ -24,7 +24,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_lifecycle/lifecycle_node.hpp>
 
-#include "tinyasr_msgs/msg/transcription.hpp"
+#include "audio_common_msgs/msg/transcription.hpp"
 #include "tinyasr_ros/tinyasr.hpp"
 
 namespace tinyasr_ros {
@@ -129,7 +129,8 @@ protected:
    * @param audio A vector of floating-point audio samples.
    * @return A Transcription message containing the text and metadata.
    */
-  tinyasr_msgs::msg::Transcription transcribe(const std::vector<float> &audio);
+  audio_common_msgs::msg::Transcription
+  transcribe(const std::vector<float> &audio);
 
   /**
    * @brief Checks whether the TinyASR instance is currently initialized.
@@ -147,6 +148,18 @@ protected:
    * @return True when the instance exists and the prompt was reset.
    */
   bool reset_tinyasr_prompt();
+
+  /**
+   * @brief Applies a language request to TinyASR.
+   *
+   * An empty language restores the configured default, "auto" enables
+   * automatic language detection, and any other value selects a fixed
+   * language.
+   *
+   * @param language Requested language.
+   * @return True when the language request was applied.
+   */
+  bool set_tinyasr_language(const std::string &language);
 
 private:
   /// @brief Synchronizes TinyASR access between callbacks and worker threads.

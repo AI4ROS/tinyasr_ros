@@ -216,13 +216,14 @@ TinyASRBaseNode::on_shutdown(const rclcpp_lifecycle::State &) {
       CallbackReturn::SUCCESS;
 }
 
-tinyasr_msgs::msg::Transcription
+audio_common_msgs::msg::Transcription
 TinyASRBaseNode::transcribe(const std::vector<float> &audio) {
 
-  tinyasr_msgs::msg::Transcription msg;
+  audio_common_msgs::msg::Transcription msg;
   msg.text = "";
   msg.audio_time = static_cast<float>(audio.size()) / TINYASR_SAMPLE_RATE;
   msg.transcription_time = 0.0f;
+  msg.language = "";
 
   std::lock_guard<std::mutex> lock(this->tinyasr_mutex_);
   if (!this->tinyasr) {
@@ -236,6 +237,7 @@ TinyASRBaseNode::transcribe(const std::vector<float> &audio) {
   try {
     TranscriptionOutput result = this->tinyasr->transcribe(audio);
     msg.text = this->tinyasr->trim(result.text);
+    msg.language = result.language;
   } catch (const std::exception &e) {
     RCLCPP_ERROR(this->get_logger(), "Failed to transcribe: %s", e.what());
     return msg;
@@ -269,5 +271,34 @@ bool TinyASRBaseNode::reset_tinyasr_prompt() {
     return false;
   }
   this->tinyasr->reset_init_prompt();
+  return true;
+}
+
+bool TinyASRBaseNode::set_tinyasr_language(const std::string &language) {
+  std::lock_guard<std::mutex> lock(this->tinyasr_mutex_);
+  if (!this->tinyasr) {
+    return false;
+  }
+
+  if (language == "auto") {
+    this->tinyasr->set_detect_language(true);
+    this->tinyasr->set_language(this->language);
+    return true;
+  }
+
+  if (language.empty()) {
+    this->tinyasr->set_detect_language(this->detect_language);
+    if (this->detect_language) {
+      this->tinyasr->set_language(this->language);
+      return true;
+    }
+    return this->tinyasr->set_language(this->language);
+  }
+
+  if (!this->tinyasr->set_language(language)) {
+    return false;
+  }
+
+  this->tinyasr->set_detect_language(false);
   return true;
 }

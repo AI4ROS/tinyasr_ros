@@ -951,7 +951,6 @@ WARN_LOGFILE =
 
 INPUT = README.md \
     tinyasr_ros \
-    tinyasr_msgs \
     tinyasr_demos \
     tinyasr_vendor \
     tinyasr_bringup

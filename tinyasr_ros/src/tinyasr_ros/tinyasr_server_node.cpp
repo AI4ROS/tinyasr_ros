@@ -68,7 +68,7 @@ void TinyASRServerNode::deactivate_ros_interfaces() {
   this->stop_worker();
   {
     std::lock_guard<std::mutex> lock(this->transcription_mutex);
-    this->transcription_msg = tinyasr_msgs::msg::Transcription();
+    this->transcription_msg = audio_common_msgs::msg::Transcription();
     this->transcription_received = false;
     this->cancel_requested = false;
   }
@@ -144,10 +144,14 @@ rclcpp_action::GoalResponse
 TinyASRServerNode::handle_goal(const rclcpp_action::GoalUUID &uuid,
                                std::shared_ptr<const STT::Goal> goal) {
   (void)uuid;
-  (void)goal;
 
   std::lock_guard<std::mutex> lock(this->goal_mutex);
   if (this->goal_handle_ != nullptr && this->goal_handle_->is_active()) {
+    return rclcpp_action::GoalResponse::REJECT;
+  }
+  if (!goal->grammar_config.grammar.empty()) {
+    RCLCPP_WARN(this->get_logger(),
+                "TinyASR does not support grammar constraints; rejecting goal");
     return rclcpp_action::GoalResponse::REJECT;
   }
 
@@ -191,11 +195,16 @@ void TinyASRServerNode::execute(
   auto goal = goal_handle->get_goal();
   auto result = std::make_shared<STT::Result>();
   bool prompt_changed = false;
+  bool language_changed = false;
 
-  auto restore_prompt = [&]() {
+  auto restore_state = [&]() {
     if (prompt_changed) {
       this->set_tinyasr_prompt(this->initial_prompt);
       prompt_changed = false;
+    }
+    if (language_changed) {
+      this->set_tinyasr_language("");
+      language_changed = false;
     }
   };
 
@@ -205,7 +214,7 @@ void TinyASRServerNode::execute(
       std::lock_guard<std::mutex> lock(this->transcription_mutex);
       stopping = this->stop_requested;
       if (!stopping) {
-        this->transcription_msg = tinyasr_msgs::msg::Transcription();
+        this->transcription_msg = audio_common_msgs::msg::Transcription();
         this->transcription_received = false;
         this->cancel_requested = false;
       }
@@ -230,6 +239,7 @@ void TinyASRServerNode::execute(
     if (!goal->prompt.empty()) {
       if (!this->set_tinyasr_prompt(goal->prompt)) {
         RCLCPP_ERROR(this->get_logger(), "Failed to set initial prompt");
+        restore_state();
         if (goal_handle->is_active()) {
           goal_handle->abort(result);
         }
@@ -238,11 +248,24 @@ void TinyASRServerNode::execute(
       prompt_changed = true;
     }
 
+    if (!goal->language.empty()) {
+      if (!this->set_tinyasr_language(goal->language)) {
+        RCLCPP_ERROR(this->get_logger(), "Failed to set language '%s'",
+                     goal->language.c_str());
+        restore_state();
+        if (goal_handle->is_active()) {
+          goal_handle->abort(result);
+        }
+        return;
+      }
+      language_changed = true;
+    }
+
     if (!this->enable_silero(true, SERVICE_WAIT_TIMEOUT)) {
       RCLCPP_ERROR(this->get_logger(),
                    "Failed to enable Silero VAD: service /enable_vad is not "
                    "available");
-      restore_prompt();
+      restore_state();
       bool cancelled = goal_handle->is_canceling();
       {
         std::lock_guard<std::mutex> lock(this->transcription_mutex);
@@ -267,7 +290,7 @@ void TinyASRServerNode::execute(
       });
     }
 
-    restore_prompt();
+    restore_state();
     this->enable_silero(false);
 
     bool cancelled = false;
@@ -294,7 +317,7 @@ void TinyASRServerNode::execute(
     }
   } catch (const std::exception &e) {
     RCLCPP_ERROR(this->get_logger(), "STT goal execution failed: %s", e.what());
-    restore_prompt();
+    restore_state();
     this->enable_silero(false);
     if (goal_handle->is_active()) {
       goal_handle->abort(result);
@@ -302,7 +325,7 @@ void TinyASRServerNode::execute(
   } catch (...) {
     RCLCPP_ERROR(this->get_logger(),
                  "STT goal execution failed with an unknown error");
-    restore_prompt();
+    restore_state();
     this->enable_silero(false);
     if (goal_handle->is_active()) {
       goal_handle->abort(result);

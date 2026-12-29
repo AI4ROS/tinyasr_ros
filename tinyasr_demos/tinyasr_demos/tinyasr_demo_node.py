@@ -17,9 +17,9 @@
 
 import rclpy
 from action_msgs.msg import GoalStatus
+from audio_common_msgs.action import STT
 from rclpy.action import ActionClient
 from rclpy.node import Node
-from tinyasr_msgs.action import STT
 
 
 class TinyASRDemoNode(Node):
@@ -71,6 +71,7 @@ class TinyASRDemoNode(Node):
         self.get_logger().info(
             f"Transcription time: {result.transcription.transcription_time}"
         )
+        self.get_logger().info(f"Language: {result.transcription.language}")
         return True
 
 

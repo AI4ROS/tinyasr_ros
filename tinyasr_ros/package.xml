@@ -14,7 +14,7 @@
   <depend>rclcpp_lifecycle</depend>
   <depend>std_msgs</depend>
   <depend>std_srvs</depend>
-  <depend>tinyasr_msgs</depend>
+  <depend>audio_common_msgs</depend>
   <depend>tinyasr_vendor</depend>
   <depend>huggingface_hub_cpp</depend>
   <depend>zlib</depend>

@@ -26,8 +26,8 @@
 #include <std_msgs/msg/float32_multi_array.hpp>
 #include <std_srvs/srv/set_bool.hpp>
 
-#include "tinyasr_msgs/action/stt.hpp"
-#include "tinyasr_msgs/msg/transcription.hpp"
+#include "audio_common_msgs/action/stt.hpp"
+#include "audio_common_msgs/msg/transcription.hpp"
 #include "tinyasr_ros/tinyasr_base_node.hpp"
 
 namespace tinyasr_ros {
@@ -39,7 +39,7 @@ namespace tinyasr_ros {
  */
 class TinyASRServerNode : public TinyASRBaseNode {
 
-  using STT = tinyasr_msgs::action::STT;
+  using STT = audio_common_msgs::action::STT;
   using GoalHandleSTT = rclcpp_action::ServerGoalHandle<STT>;
 
 public:
@@ -83,7 +83,7 @@ protected:
 
 private:
   /// The transcription message containing the converted text.
-  tinyasr_msgs::msg::Transcription transcription_msg;
+  audio_common_msgs::msg::Transcription transcription_msg;
 
   /// Whether a VAD result has been received for the active goal.
   bool transcription_received;
