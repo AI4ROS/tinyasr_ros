@@ -37,8 +37,7 @@ void TinyASRNode::activate_ros_interfaces() {
   this->set_language_service_ =
       this->create_service<audio_common_msgs::srv::SetLanguage>(
           "set_language",
-          std::bind(&TinyASRNode::set_language_service_callback, this, _1,
-                    _2));
+          std::bind(&TinyASRNode::set_language_service_callback, this, _1, _2));
 
   // pubs, subs
   this->publisher_ =

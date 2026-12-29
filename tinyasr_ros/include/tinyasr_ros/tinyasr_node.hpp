@@ -112,8 +112,7 @@ private:
   void set_language_service_callback(
       const std::shared_ptr<audio_common_msgs::srv::SetLanguage::Request>
           request,
-      std::shared_ptr<audio_common_msgs::srv::SetLanguage::Response>
-          response);
+      std::shared_ptr<audio_common_msgs::srv::SetLanguage::Response> response);
 };
 
 } // namespace tinyasr_ros
