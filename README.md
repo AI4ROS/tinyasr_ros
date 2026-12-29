@@ -1,6 +1,6 @@
 # tinyasr_ros
 
-This repository provides a set of ROS 2 packages to integrate [TinyASR](https://github.com/dkaraush/tinyasr) into ROS 2 using [audio_common](https://github.com/mgonzs13/audio_common). TinyASR is a lightweight, multilingual speech-to-text library with quantized INT4 models (75 languages). Like [whisper_ros](https://github.com/mgonzs13/whisper_ros), [silero-vad](https://github.com/snakers4/silero-vad) is used to perform VAD (Voice Activity Detection) through the external [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) repository.
+This repository provides a set of ROS 2 packages to integrate [TinyASR](https://github.com/dkaraush/tinyasr) into ROS 2 using [audio_common](https://github.com/AI4ROS/audio_common). TinyASR is a lightweight, multilingual speech-to-text library with quantized INT4 models (75 languages). Like [whisper_ros](https://github.com/AI4ROS/whisper_ros), [silero-vad](https://github.com/snakers4/silero-vad) is used to perform VAD (Voice Activity Detection) through the external [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) repository.
 
 <div align="center">
 
@@ -30,18 +30,18 @@ This repository provides a set of ROS 2 packages to integrate [TinyASR](https://
 
 ## Packages
 
-| Package           | Description                                                                   |
-| ----------------- | ----------------------------------------------------------------------------- |
-| `tinyasr_vendor`  | Builds and exports the TinyASR Rust static library and C headers              |
-| `tinyasr_ros`     | `tinyasr_node` and `tinyasr_server_node`                                      |
-| `tinyasr_bringup` | Launch files and parameter files                                              |
-| `tinyasr_demos`   | Demo client node                                                              |
+| Package           | Description                                                      |
+| ----------------- | ---------------------------------------------------------------- |
+| `tinyasr_vendor`  | Builds and exports the TinyASR Rust static library and C headers |
+| `tinyasr_ros`     | `tinyasr_node` and `tinyasr_server_node`                         |
+| `tinyasr_bringup` | Launch files and parameter files                                 |
+| `tinyasr_demos`   | Demo client node                                                 |
 
 > **Implementation note:** TinyASR itself is a zero-dependency Rust library that uses its own `.tzf` model format. VAD is provided by the external [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) project (`silero_vad_node`), which performs the only VAD inference. `tinyasr_vendor` builds the upstream TinyASR Rust static library and applies a small patch adding `tinyasr_file_score`/`tinyasr_file_score_tokens` (decoding log-probability for automatic language selection), `tinyasr_file_set_external_vad` and `tinyasr_load_file_no_vad` (TinyASR does not load or run a VAD model; `silero_vad_node` is the only VAD), and `tinyasr_file_set_blank_bias` (reduces blank-token dominance so short utterances are not transcribed as empty).
 
 ## Related Projects
 
-- [whisper_ros](https://github.com/mgonzs13/whisper_ros) &rarr; Speech-to-text with whisper.cpp using `silero_vad_ros` for VAD.
+- [whisper_ros](https://github.com/AI4ROS/whisper_ros) &rarr; Speech-to-text with whisper.cpp using `silero_vad_ros` for VAD.
 - [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) &rarr; Reusable Silero VAD node for ROS 2 used by `tinyasr_ros`.
 
 ## Installation
@@ -113,15 +113,15 @@ On first use the models are downloaded from Hugging Face into `~/.cache/huggingf
 
 The `tinyasr` nodes are launched in the `tinyasr` namespace; the audio capturer runs in the `/audio` namespace and publishes `/audio/in`:
 
-| Interface                    | Type                                 | Direction | Description                                                                |
-| ---------------------------- | ------------------------------------ | --------- | -------------------------------------------------------------------------- |
-| `/audio/in`                  | `audio_common_msgs/msg/AudioStamped` | Pub/Sub   | Audio input published by `audio_capturer_node` and consumed by Silero VAD  |
-| `/tinyasr/vad`               | `std_msgs/msg/Float32MultiArray`     | Pub/Sub   | Speech segments from Silero VAD to the ASR node                            |
-| `/tinyasr/enable_vad`        | `std_srvs/srv/SetBool`               | Service   | Enables/disables Silero VAD (silero_vad_ros)                               |
+| Interface                    | Type                                  | Direction | Description                                                                |
+| ---------------------------- | ------------------------------------- | --------- | -------------------------------------------------------------------------- |
+| `/audio/in`                  | `audio_common_msgs/msg/AudioStamped`  | Pub/Sub   | Audio input published by `audio_capturer_node` and consumed by Silero VAD  |
+| `/tinyasr/vad`               | `std_msgs/msg/Float32MultiArray`      | Pub/Sub   | Speech segments from Silero VAD to the ASR node                            |
+| `/tinyasr/enable_vad`        | `std_srvs/srv/SetBool`                | Service   | Enables/disables Silero VAD (silero_vad_ros)                               |
 | `/tinyasr/transcription`     | `audio_common_msgs/msg/Transcription` | Pub       | Continuous transcription output of `tinyasr_node` (stream mode only)       |
 | `/tinyasr/listen`            | `audio_common_msgs/action/STT`        | Action    | Listens for one utterance and returns its transcription (server mode only) |
 | `/tinyasr/set_init_prompt`   | `audio_common_msgs/srv/SetInitPrompt` | Service   | Sets TinyASR context biasing text (stream `tinyasr_node` only)             |
-| `/tinyasr/reset_init_prompt` | `std_srvs/srv/Empty`                 | Service   | Clears TinyASR context biasing text (stream `tinyasr_node` only)           |
+| `/tinyasr/reset_init_prompt` | `std_srvs/srv/Empty`                  | Service   | Clears TinyASR context biasing text (stream `tinyasr_node` only)           |
 | `/tinyasr/set_language`      | `audio_common_msgs/srv/SetLanguage`   | Service   | Sets TinyASR language (stream `tinyasr_node` only)                         |
 
 `set_init_prompt` is mapped to TinyASR's raw-text context biasing (`title` source, using `transcription.context_score`). `set_language` accepts a language code, `"auto"` for automatic detection, or an empty string to restore the configured default.
