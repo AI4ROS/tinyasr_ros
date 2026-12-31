@@ -18,26 +18,13 @@ This repository provides a set of ROS 2 packages to integrate [TinyASR](https://
 
 ## Table of Contents
 
-1. [Packages](#packages)
-2. [Related Projects](#related-projects)
-3. [Installation](#installation)
-4. [Docker](#docker)
-5. [Usage](#usage)
-6. [Interfaces](#interfaces)
-7. [Params](#params)
-8. [Models](#models)
-9. [Demos](#demos)
-
-## Packages
-
-| Package           | Description                                                      |
-| ----------------- | ---------------------------------------------------------------- |
-| `tinyasr_vendor`  | Builds and exports the TinyASR Rust static library and C headers |
-| `tinyasr_ros`     | `tinyasr_node` and `tinyasr_server_node`                         |
-| `tinyasr_bringup` | Launch files and parameter files                                 |
-| `tinyasr_demos`   | Demo client node                                                 |
-
-> **Implementation note:** TinyASR itself is a zero-dependency Rust library that uses its own `.tzf` model format. VAD is provided by the external [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) project (`silero_vad_node`), which performs the only VAD inference. `tinyasr_vendor` builds the upstream TinyASR Rust static library and applies a small patch adding `tinyasr_file_score`/`tinyasr_file_score_tokens` (decoding log-probability for automatic language selection), `tinyasr_file_set_external_vad` and `tinyasr_load_file_no_vad` (TinyASR does not load or run a VAD model; `silero_vad_node` is the only VAD), and `tinyasr_file_set_blank_bias` (reduces blank-token dominance so short utterances are not transcribed as empty).
+1. [Installation](#installation)
+2. [Docker](#docker)
+3. [Usage](#usage)
+4. [Interfaces](#interfaces)
+5. [Params](#params)
+6. [Models](#models)
+7. [Demos](#demos)
 
 ## Related Projects
 
