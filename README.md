@@ -26,11 +26,6 @@ This repository provides a set of ROS 2 packages to integrate [TinyASR](https://
 6. [Models](#models)
 7. [Demos](#demos)
 
-## Related Projects
-
-- [whisper_ros](https://github.com/AI4ROS/whisper_ros) &rarr; Speech-to-text with whisper.cpp using `silero_vad_ros` for VAD.
-- [silero_vad_ros](https://github.com/AI4ROS/silero_vad_ros) &rarr; Reusable Silero VAD node for ROS 2 used by `tinyasr_ros`.
-
 ## Installation
 
 The Rust toolchain (`cargo` and `rustc`, edition 2024 support) is required to build `tinyasr_vendor`; install Rust 1.85 or newer with rustup (the Ubuntu `cargo` package is too old on supported ROS distributions). VAD is provided by the `silero_vad_ros` repository, which is imported by `dependencies.repos` together with `audio_common` and `huggingface_hub_cpp`. The `zlib` dependency is resolved by `rosdep`.
