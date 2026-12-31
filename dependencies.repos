@@ -2,7 +2,7 @@ repositories:
   audio_common:
     type: git
     url: https://github.com/AI4ROS/audio_common
-    version: 5.0.0
+    version: 5.0.1
   silero_vad_ros:
     type: git
     url: https://github.com/AI4ROS/silero_vad_ros.git
