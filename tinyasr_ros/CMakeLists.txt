@@ -31,6 +31,7 @@ find_package(rclcpp_lifecycle REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(audio_common_msgs REQUIRED)
+find_package(audio_common_dsp REQUIRED)
 find_package(tinyasr_vendor REQUIRED)
 find_package(huggingface_hub_cpp REQUIRED)
 find_package(Threads REQUIRED)
@@ -62,6 +63,7 @@ target_link_libraries(tinyasr_node
   ${std_msgs_TARGETS}
   ${std_srvs_TARGETS}
   ${audio_common_msgs_TARGETS}
+  audio_common_dsp::audio_common_dsp
 )
 
 # tinyasr_server_node
@@ -86,6 +88,7 @@ target_link_libraries(tinyasr_server_node
   ${std_msgs_TARGETS}
   ${std_srvs_TARGETS}
   ${audio_common_msgs_TARGETS}
+  audio_common_dsp::audio_common_dsp
 )
 
 # Export dependencies

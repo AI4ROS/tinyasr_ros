@@ -116,7 +116,7 @@ The `tinyasr` nodes are launched in the `tinyasr` namespace; the audio capturer 
 | Interface                    | Type                                  | Direction | Description                                                                |
 | ---------------------------- | ------------------------------------- | --------- | -------------------------------------------------------------------------- |
 | `/audio/in`                  | `audio_common_msgs/msg/AudioStamped`  | Pub/Sub   | Audio input published by `audio_capturer_node` and consumed by Silero VAD  |
-| `/tinyasr/vad`               | `std_msgs/msg/Float32MultiArray`      | Pub/Sub   | Speech segments from Silero VAD to the ASR node                            |
+| `/tinyasr/vad`               | `audio_common_msgs/msg/AudioStamped`  | Pub/Sub   | Speech segments from Silero VAD to the ASR node                            |
 | `/tinyasr/enable_vad`        | `std_srvs/srv/SetBool`                | Service   | Enables/disables Silero VAD (silero_vad_ros)                               |
 | `/tinyasr/transcription`     | `audio_common_msgs/msg/Transcription` | Pub       | Continuous transcription output of `tinyasr_node` (stream mode only)       |
 | `/tinyasr/listen`            | `audio_common_msgs/action/STT`        | Action    | Listens for one utterance and returns its transcription (server mode only) |

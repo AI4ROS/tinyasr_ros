@@ -18,7 +18,9 @@
 #include <memory>
 #include <thread>
 #include <utility>
+#include <vector>
 
+#include "audio_common_dsp/audio_converter.hpp"
 #include "tinyasr_ros/tinyasr_server_node.hpp"
 
 using namespace tinyasr_ros;
@@ -55,7 +57,7 @@ void TinyASRServerNode::activate_ros_interfaces() {
       this->create_client<std_srvs::srv::SetBool>("enable_vad");
 
   this->subscription_ =
-      this->create_subscription<std_msgs::msg::Float32MultiArray>(
+      this->create_subscription<audio_common_msgs::msg::AudioStamped>(
           "vad", 10, std::bind(&TinyASRServerNode::vad_callback, this, _1));
 
   this->action_server_ = rclcpp_action::create_server<STT>(
@@ -125,11 +127,22 @@ bool TinyASRServerNode::enable_silero(bool enable,
 }
 
 void TinyASRServerNode::vad_callback(
-    const std_msgs::msg::Float32MultiArray::SharedPtr msg) {
+    const audio_common_msgs::msg::AudioStamped::SharedPtr msg) {
 
   this->enable_silero(false);
 
-  auto transcription = this->transcribe(msg->data);
+  std::vector<float> audio;
+  try {
+    audio = audio_common_dsp::AudioConverter::to_mono_float(
+        msg->audio.audio_data, msg->audio.info.format,
+        msg->audio.info.channels);
+  } catch (const std::exception &e) {
+    RCLCPP_ERROR(this->get_logger(), "Error while converting VAD audio: %s",
+                 e.what());
+    return;
+  }
+
+  auto transcription = this->transcribe(audio);
 
   {
     std::lock_guard<std::mutex> lock(this->transcription_mutex);
