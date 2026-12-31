@@ -1,17 +1,16 @@
 # Copyright (c) 2026 Miguel Ángel González Santamarta
 #
-# This program is free software: you can redistribute it and/or modify
-# it under the terms of the GNU General Public License as published by
-# the Free Software Foundation, either version 3 of the License, or
-# (at your option) any later version.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
 #
-# This program is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-# GNU General Public License for more details.
+#     http://www.apache.org/licenses/LICENSE-2.0
 #
-# You should have received a copy of the GNU General Public License
-# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 
 cmake_minimum_required(VERSION 3.10)
 project(tinyasr_vendor)
@@ -44,7 +43,7 @@ else()
 endif()
 
 set(TINYASR_REPOSITORY "https://github.com/dkaraush/tinyasr.git")
-set(TINYASR_COMMIT "39021c5372df3d311c9968583c60331e03ab097b")
+set(TINYASR_COMMIT "c2e03f26442ab2e4b9e14c3919a85eede2f86d84")
 
 set(TINYASR_MANAGED_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/tinyasr-src")
 
@@ -61,7 +60,23 @@ if(TINYASR_SOURCE_DIR STREQUAL TINYASR_MANAGED_SOURCE_DIR)
   set(TINYASR_EXTERNAL_SOURCE FALSE)
   set(TINYASR_WORK_SOURCE_DIR "${TINYASR_MANAGED_SOURCE_DIR}")
 
-  if(NOT EXISTS "${TINYASR_MANAGED_SOURCE_DIR}/src/lib.rs")
+  set(TINYASR_CHECKOUT_COMMIT "")
+  if(EXISTS "${TINYASR_MANAGED_SOURCE_DIR}/src/lib.rs")
+    execute_process(
+      COMMAND ${GIT_EXECUTABLE} -C ${TINYASR_MANAGED_SOURCE_DIR} rev-parse
+              HEAD
+      OUTPUT_VARIABLE TINYASR_CHECKOUT_COMMIT
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      RESULT_VARIABLE TINYASR_CHECKOUT_COMMIT_RESULT
+      ERROR_QUIET
+    )
+    if(NOT TINYASR_CHECKOUT_COMMIT_RESULT EQUAL 0)
+      set(TINYASR_CHECKOUT_COMMIT "")
+    endif()
+  endif()
+
+  if(NOT EXISTS "${TINYASR_MANAGED_SOURCE_DIR}/src/lib.rs"
+     OR NOT TINYASR_CHECKOUT_COMMIT STREQUAL TINYASR_COMMIT)
     # Only the CMake-managed build directory is ever removed.
     file(REMOVE_RECURSE "${TINYASR_MANAGED_SOURCE_DIR}")
 
